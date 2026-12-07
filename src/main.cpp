@@ -50,7 +50,7 @@ static void networkTask(void*) {
     if (connected) {
       shadow.update(s);
       BinEvent e;
-      if (xQueueReceive(events,&e,0)==pdTRUE) shadow.event(e);
+      if (xQueuePeek(events,&e,0)==pdTRUE && shadow.event(e)) xQueueReceive(events,&e,0);
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }

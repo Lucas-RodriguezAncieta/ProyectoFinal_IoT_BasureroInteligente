@@ -1,5 +1,6 @@
 #include "AWSIoTManager.h"
 #include "CloudConfig.h"
+#include <string.h>
 AWSIoTManager::AWSIoTManager():mqtt_(tls_) {}
 void AWSIoTManager::begin(Handler handler) {
   if (!CloudSecrets::AWS_ENDPOINT[0] || !CloudSecrets::THING_NAME[0])
@@ -31,7 +32,15 @@ bool AWSIoTManager::update(bool networkReady) {
   Serial.printf("Error MQTT: %d; se reintentara.\n",mqtt_.state());
   return false;
 }
-bool AWSIoTManager::publish(const char* topic,const char* payload) { return mqtt_.connected() && mqtt_.publish(topic,payload); }
+bool AWSIoTManager::publish(const char* topic,const char* payload) {
+  const size_t required=MQTT_MAX_HEADER_SIZE+2+strlen(topic)+strlen(payload);
+  if (required>mqtt_.getBufferSize()) {
+    Serial.printf("MQTT: buffer insuficiente para %s (%u requeridos, %u disponibles).\n",
+                  topic,static_cast<unsigned>(required),static_cast<unsigned>(mqtt_.getBufferSize()));
+    return false;
+  }
+  return mqtt_.connected() && mqtt_.publish(topic,payload);
+}
 bool AWSIoTManager::subscribe(const char* topic) {
   bool ok=mqtt_.subscribe(topic);
   Serial.printf("Suscripcion %s: %s\n",topic,ok ? "solicitada" : "error");
