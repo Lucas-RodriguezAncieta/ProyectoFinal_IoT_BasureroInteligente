@@ -9,6 +9,6 @@ constexpr int MIN_ANGLE=0, MAX_ANGLE=180, CLOSED_ANGLE=0, OPEN_ANGLE=90, STEP_DE
 // PROVISIONAL: calibrar estas distancias en el recipiente real.
 constexpr float EMPTY_CM=30.0f, FULL_CM=5.0f;
 constexpr float MIN_CM=2.0f, MAX_CM=400.0f;
-constexpr unsigned long ECHO_TIMEOUT_US=25000, SAMPLE_MS=70, MEASURE_MS=30000, STATUS_MS=10000;
+constexpr unsigned long ECHO_TIMEOUT_US=25000, SAMPLE_MS=70, MEASURE_MS=2000, STATUS_MS=10000;
 constexpr uint8_t SAMPLE_COUNT=5, MIN_VALID=3;
 }
