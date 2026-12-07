@@ -2,6 +2,7 @@
 #include <Arduino.h>
 namespace BinConfig {
 constexpr uint8_t IR1_PIN=27, IR2_PIN=26, TRIG_PIN=18, ECHO_PIN=19, SERVO_PIN=21;
+constexpr uint8_t GREEN_LED_PIN=32, RED_LED_PIN=33;
 // Cambiar a HIGH para módulos activos en alto.
 constexpr uint8_t IR1_ACTIVE=LOW, IR2_ACTIVE=LOW;
 constexpr unsigned long DEBOUNCE_MS=50, STEP_MS=20, HOLD_MS=5000;

@@ -11,6 +11,8 @@ static const char* stateName(LidServo::State state) {
   return "desconocida";
 }
 void SmartBin::begin() {
+  pinMode(BinConfig::GREEN_LED_PIN,OUTPUT); pinMode(BinConfig::RED_LED_PIN,OUTPUT);
+  digitalWrite(BinConfig::GREEN_LED_PIN,LOW); digitalWrite(BinConfig::RED_LED_PIN,LOW);
   proximity_.begin(); obstacle_.begin(); ultrasonic_.begin();
   if (!lid_.begin(obstacle_.detected()))
     Serial.println("Servo no disponible; medicion de llenado suspendida porque no se puede estimar la tapa cerrada.");
@@ -50,6 +52,7 @@ void SmartBin::requestClose() {
   if (obstacle_.detected()) Serial.println("Cierre pendiente: obstaculo detectado.");
 }
 void SmartBin::update() {
+  updateIndicators();
   unsigned long now=millis();
   proximity_.update(now); obstacle_.update(now);
   if (proximity_.detected()!=lastProximity_) {
@@ -83,13 +86,24 @@ void SmartBin::update() {
     UltrasonicSensor::Result result=ultrasonic_.update(now);
     if (result==UltrasonicSensor::Result::Valid) {
       validMeasurement_=true;
+      updateIndicators();
       Serial.printf("Distancia: %.1f cm; llenado estimado: %.1f %%\n",distanceCm(),fillPercent());
     } else if (result==UltrasonicSensor::Result::Invalid) {
       validMeasurement_=false;
+      updateIndicators();
       Serial.println("Advertencia: medicion de llenado descartada; consulte el diagnostico anterior.");
     }
   } else if (ultrasonic_.busy()) ultrasonic_.cancel();
   if (now-lastStatus_>=BinConfig::STATUS_MS) { lastStatus_=now; printStatus(); }
+}
+void SmartBin::updateIndicators() const {
+  if (!validMeasurement_) {
+    digitalWrite(BinConfig::GREEN_LED_PIN,LOW); digitalWrite(BinConfig::RED_LED_PIN,LOW);
+  } else if (openingAllowed()) {
+    digitalWrite(BinConfig::RED_LED_PIN,LOW); digitalWrite(BinConfig::GREEN_LED_PIN,HIGH);
+  } else {
+    digitalWrite(BinConfig::GREEN_LED_PIN,LOW); digitalWrite(BinConfig::RED_LED_PIN,HIGH);
+  }
 }
 void SmartBin::printStatus() const {
   Serial.printf("Modo: %s | IR1: %s | IR2: %s | Tapa estimada: %s%s",

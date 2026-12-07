@@ -30,6 +30,7 @@ class SmartBin {
   float distanceCm() const { return ultrasonic_.distanceCm(); }
   float fillPercent() const { return ultrasonic_.fillPercent(); }
  private:
+  void updateIndicators() const;
   void readSerial();
   void command(const char* value);
   void printStatus() const;
