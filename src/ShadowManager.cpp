@@ -1,7 +1,13 @@
 #include "ShadowManager.h"
 #include "CloudConfig.h"
+#include <inttypes.h>
+#include <nvs.h>
 #include <time.h>
 #include <string.h>
+namespace {
+constexpr uint64_t MESSAGE_ID_BLOCK_SIZE=256;
+constexpr unsigned long PUBLICATION_RETRY_MS=1000;
+}
 static const char* lidName(uint8_t state) {
   switch (state) { case 0:return "cerrada"; case 1:return "abriendo"; case 2:return "abierta"; case 3:return "cerrando"; default:return "desconocida"; }
 }
@@ -39,6 +45,59 @@ bool ShadowManager::sendJson(const char* topic,JsonDocument& doc) {
   if (doc.overflowed() || measureJson(doc)>=sizeof(output)) { Serial.println("Error: JSON excede el buffer de salida."); return false; }
   serializeJson(doc,output,sizeof(output));
   return aws_.publish(topic,output);
+}
+bool ShadowManager::nextMessageId(char* id, size_t capacity) {
+  if (lastSequence_==reservedThrough_) {
+    nvs_handle_t handle;
+    esp_err_t result=nvs_open("bin-messages",NVS_READWRITE,&handle);
+    if (result==ESP_OK) {
+      uint64_t previous=0;
+      result=nvs_get_u64(handle,"reservedThrough",&previous);
+      if (result==ESP_ERR_NVS_NOT_FOUND) {
+        previous=0;
+        result=ESP_OK;
+      }
+      if (result==ESP_OK && previous>UINT64_MAX-MESSAGE_ID_BLOCK_SIZE)
+        result=ESP_ERR_INVALID_STATE;
+      if (result==ESP_OK)
+        result=nvs_set_u64(handle,"reservedThrough",previous+MESSAGE_ID_BLOCK_SIZE);
+      if (result==ESP_OK) result=nvs_commit(handle);
+      nvs_close(handle);
+      if (result==ESP_OK) {
+        lastSequence_=previous;
+        reservedThrough_=previous+MESSAGE_ID_BLOCK_SIZE;
+      }
+    }
+    if (result!=ESP_OK) {
+      Serial.printf("messageId: no se pudo reservar bloque NVS (%s).\n",esp_err_to_name(result));
+      return false;
+    }
+  }
+  int length=snprintf(id,capacity,"%s-%" PRIu64,CloudSecrets::THING_NAME,++lastSequence_);
+  if (length>0 && static_cast<size_t>(length)<capacity) return true;
+  Serial.println("messageId: identificador demasiado largo.");
+  return false;
+}
+bool ShadowManager::preparePublication(JsonDocument& doc, PendingPublication& pending) {
+  if (!nextMessageId(pending.id,sizeof(pending.id))) return false;
+  doc["messageId"]=static_cast<const char*>(pending.id);
+  const size_t length=measureJson(doc);
+  if (doc.overflowed() || length>=sizeof(pending.payload) ||
+      serializeJson(doc,pending.payload,sizeof(pending.payload))!=length) {
+    pending.payload[0]=0;
+    Serial.printf("messageId=%s: JSON excede la capacidad de salida.\n",pending.id);
+    return false;
+  }
+  pending.lastAttempt=millis()-PUBLICATION_RETRY_MS;
+  return true;
+}
+void ShadowManager::publishPending(const char* topic, PendingPublication& pending, unsigned long now) {
+  if (!pending.payload[0] || now-pending.lastAttempt<PUBLICATION_RETRY_MS) return;
+  pending.lastAttempt=now;
+  const bool sent=aws_.publish(topic,pending.payload);
+  Serial.printf("MQTT messageId=%s topic=%s resultado=%s\n",pending.id,topic,
+                sent ? "escritura_local_ok" : "fallo_reintento");
+  if (sent) pending.payload[0]=0;
 }
 void ShadowManager::applyDesired(JsonObjectConst desired,uint32_t version) {
   CloudCommand c={};
@@ -137,11 +196,13 @@ void ShadowManager::report(const BinSnapshot& s) {
 void ShadowManager::update(const BinSnapshot& s) {
   if (!aws_.connected()) return;
   unsigned long now=millis();
+  publishPending(telemetry_,pendingTelemetry_,now);
+  publishPending(events_,pendingEvent_,now);
   if (!subscribed_) { if (now-lastGet_>=CloudConfig::SHADOW_RETRY_MS) { lastGet_=now; onConnected(); } return; }
   if (!synced_ && now-lastGet_>=CloudConfig::SHADOW_RETRY_MS) requestGet();
   if (clearPending_ && now-lastClear_>=CloudConfig::SHADOW_RETRY_MS) { clearPending_=false; synced_=false; requestGet(); }
   if (synced_ && !clearPending_ && now-lastReport_>=CloudConfig::REPORTED_MS) { lastReport_=now; report(s); }
-  if (now-lastTelemetry_>=CloudConfig::TELEMETRY_MS) {
+  if (!pendingTelemetry_.payload[0] && now-lastTelemetry_>=CloudConfig::TELEMETRY_MS) {
     lastTelemetry_=now;
     StaticJsonDocument<384> doc;
     if (s.measurementValid) { doc["fillPercent"]=s.fill; doc["distanceCm"]=s.distance; }
@@ -149,13 +210,22 @@ void ShadowManager::update(const BinSnapshot& s) {
     doc["lidState"]=s.servoReady ? lidName(s.lid) : "no_disponible";
     doc["mode"]=s.automatic ? "AUTOMATICO" : "MANUAL";
     time_t timestamp=time(nullptr); if (timestamp>1700000000) doc["timestamp"]=static_cast<uint32_t>(timestamp);
-    if (!sendJson(telemetry_,doc)) Serial.println("Error publicando telemetria.");
+    if (preparePublication(doc,pendingTelemetry_))
+      publishPending(telemetry_,pendingTelemetry_,millis());
   }
 }
-void ShadowManager::event(const BinEvent& e) {
+bool ShadowManager::event(const BinEvent& e) {
+  if (pendingEvent_.payload[0] || !aws_.connected()) return false;
+  // Limit NVS retries if reservation is unavailable, while leaving the event queued.
+  const unsigned long now=millis();
+  if (eventPreparationFailed_ && now-lastEventPreparation_ < PUBLICATION_RETRY_MS) return false;
+  lastEventPreparation_=now;
   StaticJsonDocument<384> doc;
   doc["event"]=e.type; doc["origin"]=e.origin; doc["detail"]=e.detail;
   if (e.id[0]) doc["commandId"]=e.id;
   time_t timestamp=time(nullptr); if (timestamp>1700000000) doc["timestamp"]=static_cast<uint32_t>(timestamp);
-  if (!sendJson(events_,doc)) Serial.println("Evento no publicado: conexion no disponible.");
+  eventPreparationFailed_=!preparePublication(doc,pendingEvent_);
+  if (eventPreparationFailed_) return false;
+  publishPending(events_,pendingEvent_,millis());
+  return true;
 }
