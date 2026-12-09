@@ -65,7 +65,7 @@ Por estas limitaciones técnicas y económicas, el equipo cambió la propuesta p
 | Sensor IR2 de obstáculos | 1 | Detectar un obstáculo en la zona supervisada durante el cierre | Permite detener/reabrir ante una detección |
 | HC-SR04 | 1 | Medir distancia a los residuos | Permite estimar el porcentaje de llenado |
 | Servo SG90 | 1 | Mover la tapa | Actuador mecánico de baja tensión |
-| LED verde y LED rojo | 2 | Indicar disponibilidad o bloqueo de apertura | Salidas GPIO 32 y 33 implementadas; montaje y resistencias por verificar físicamente |
+| LED verde y LED rojo | 2 | Indicar disponibilidad o bloqueo de apertura | Salidas GPIO 32 y 33 implementadas; indicadores visibles en la maqueta |
 | Pulsador de configuración | No confirmado en la evidencia disponible | Mecanismo previsto para solicitar la reapertura del portal WiFiManager | RF16 pendiente hasta documentar y probar el mecanismo físico |
 
 El SG90 trabaja con alimentación de 5 V. La conexión de ECHO del HC-SR04 requiere divisor resistivo para reducir la señal de 5 V a un nivel adecuado para la entrada de 3,3 V del ESP32. Todos los actuadores deben respetar el límite de alimentación de la consigna (≤12 V DC).
@@ -163,7 +163,7 @@ flowchart LR
     ESP <-->|"WiFi / MQTT TLS"| AWS["AWS IoT Core"]
 ```
 
-El ESP32 recibe las señales digitales de los sensores IR y la medición ultrasónica. Ejecuta las decisiones locales, controla el SG90 y actualiza los indicadores usando `openingAllowed()`: sin medición válida ambos LED permanecen apagados. La conexión de red no forma parte del lazo inmediato de protección IR2. El montaje físico de los LED requiere comprobación.
+El ESP32 recibe las señales digitales de los sensores IR y la medición ultrasónica. Ejecuta las decisiones locales, controla el SG90 y actualiza los indicadores usando `openingAllowed()`: sin medición válida ambos LED permanecen apagados. La conexión de red no forma parte del lazo inmediato de protección IR2. Los indicadores se muestran en la fotografía superior de la maqueta.
 
 ## 2.2 Arquitectura general Edge / Nube
 
@@ -203,11 +203,11 @@ flowchart TB
 | HC-SR04 TRIG | 18 | Pulso de disparo |
 | HC-SR04 ECHO | 19 | Requiere divisor resistivo antes del GPIO |
 | SG90 señal | 21 | PWM de control |
-| LED verde | 32 | Salida del firmware; conexión física y resistencia por comprobar |
-| LED rojo | 33 | Salida del firmware; conexión física y resistencia por comprobar |
+| LED verde | 32 | El esquema actualizado indica resistencia de 220 Ω y cátodo a GND |
+| LED rojo | 33 | El esquema actualizado indica resistencia de 220 Ω y cátodo a GND |
 | SG90 alimentación | 5 V / VIN | Verificar corriente disponible y estabilidad; GND común |
 
-**Divisor ECHO documentado:** resistencia de 1 kΩ entre ECHO y GPIO19 y resistencia de 2 kΩ entre GPIO19 y GND. Para 5 V nominales, la tensión teórica en el nodo es aproximadamente 3,33 V. El equipo indicó que incorporó el divisor, pero la fotografía anterior no permite comprobarlo y no se dispone de medición con multímetro. Se debe añadir una fotografía actualizada del montaje y verificar también que las salidas de los módulos IR no superen 3,3 V.
+**Divisor ECHO documentado:** resistencia de 1 kΩ entre ECHO y el nodo conectado a GPIO19, y resistencia de 2 kΩ entre ese nodo y GND. Para 5 V nominales, la tensión teórica en el nodo es aproximadamente 3,33 V. El trazado corregido del esquema representa esta conexión. Las fotografías no permiten seguir con certeza todas las conexiones físicas ni verificar la tensión con multímetro.
 
 ```mermaid
 flowchart LR
@@ -218,7 +218,17 @@ flowchart LR
     R2 --> GND["GND común"]
 ```
 
-La alimentación del servo, el GND común, la estabilidad de la fuente y el montaje final deben documentarse con una fotografía real. El código asigna los LED a GPIO32 y GPIO33, pero el montaje documentado no confirma sus conexiones, polaridad ni resistencias de 220 Ω. Se deben comprobar físicamente antes de incorporarlas al esquema. No sustituir la fotografía por el diagrama.
+El esquema actualizado representa el servo, la alimentación, el GND común y dos resistencias de 220 Ω para los LED. Las fotografías muestran la maqueta y el equipo informa que funciona correctamente; por sí solas no permiten verificar todos los contactos, valores de resistencia o niveles eléctricos.
+
+![Diagrama actualizado de conexiones del basurero inteligente](Diagrama_Conexiones_BasureroInteligente.jpeg)
+
+### Maqueta implementada
+
+La maqueta integra la tapa y el montaje electrónico sobre una estructura de cartón. La vista en perspectiva muestra el ESP32, el cableado y las protoboards; la vista superior muestra la tapa y los LED rojo y verde. El equipo comunica que el sistema funciona correctamente. Estas imágenes documentan el montaje, pero no sustituyen las mediciones ni las pruebas específicas que figuran como pendientes.
+
+![Vista en perspectiva de la maqueta](<Maqueta%20Persp.jpeg>)
+
+![Vista superior de la maqueta](<Maqueta%20Sup.jpeg>)
 
 ## 2.4 Diagrama de módulos y clases del firmware
 
@@ -936,7 +946,7 @@ El plan `test/Pruebas.md` identifica T30 como revisión de observaciones de MGR,
 
 7. Revisar la persistencia de parámetros cloud y la cola de eventos. Si el histórico debe conservarse durante interrupciones, implementar almacenamiento local temporal y reenvío controlado tras reconexión.
 
-8. Añadir una fotografía actualizada del circuito que muestre el divisor ECHO, la alimentación del servo y el GND común. Verificar los niveles lógicos antes de la demostración.
+8. Contrastar la conexión del divisor ECHO y los niveles lógicos con el montaje físico. Si es necesario, añadir una fotografía de detalle de la alimentación del servo y el GND común.
 
 9. Para una aplicación real, utilizar los indicadores de llenado y tendencia para priorizar el vaciado, planificar recorridos de recolección y detectar basureros que dejan de reportar. Estas decisiones deben basarse en datos suficientes y en un umbral calibrado.
 
@@ -955,7 +965,7 @@ Las rutas siguientes son relativas a este informe. Su presencia no demuestra por
 | Evidencia | Archivos existentes | Alcance |
 |---|---|---|
 | Registros del prototipo | [T01: monitor serie](../test/evidencias/T01-monitor-serie.md) y [T02: monitor serie](../test/evidencias/T02-monitor-serie.md) | Detección y apertura observadas, con las limitaciones de la matriz |
-| Montaje anterior | [Fotografía del circuito](CircuitoReal.jpeg) y [diagrama de conexiones](<Diagramado%20de%20Conexiones%20del%20Basurero%20Inteligente.jpg>) | Antecedentes; no acreditan el montaje final de LED ni el divisor físico |
+| Maqueta y conexiones | [Vista en perspectiva](<Maqueta%20Persp.jpeg>), [vista superior](<Maqueta%20Sup.jpeg>) y [esquema actualizado](Diagrama_Conexiones_BasureroInteligente.jpeg) | Montaje informado como funcional; el divisor está corregido en el esquema y los detalles eléctricos requieren contraste físico |
 | IoT Core y Shadow | [Things](aws/evidencias/iot-core/01-things.png), [reglas](aws/evidencias/iot-core/02-reglas-iot.png) y [Shadow](aws/evidencias/iot-core/03-device-shadow.png) | Capturas históricas; verificar configuración actual en AWS |
 | Lambda y DynamoDB | [Funciones Lambda](aws/evidencias/lambda/01-funciones-lambda.png), [disparadores de almacenamiento](aws/evidencias/lambda/02-disparadores-almacenamiento.png), [tablas](aws/evidencias/dynamodb/01-tablas.png) e [historial](aws/evidencias/dynamodb/02-historial.png) | Recursos y registros observados, sin correlación completa extremo a extremo |
 | Alexa y Multi-Thing | [Prueba de voz](aws/evidencias/alexa/02-prueba-voz.png), [vinculaciones](aws/evidencias/multithing/01-vinculaciones.png) y [Shadow del Thing simulado](aws/evidencias/multithing/03-shadow-thing02.png) | Evidencia parcial; no demuestra dos cuentas reales ni dos dispositivos físicos |
@@ -968,7 +978,7 @@ Las siguientes rutas son destinos sugeridos y no se presentan como carpetas o ev
 
 | ID | Evidencia requerida | Contenido | Ruta recomendada |
 |---|---|---|---|
-| E01 | Montaje final | Fotografía donde se vea ESP32, sensores, servo, alimentación y divisor ECHO | `docs/evidence/hardware/` |
+| E01 | Detalles del montaje | Fotografía de detalle de conexiones que permita verificar divisor ECHO, alimentación y GND común | `docs/evidence/hardware/` |
 | E02 | Demo física | Video de apertura, cierre, obstáculo y llenado | `docs/evidence/videos/` |
 | E03 | Portal WiFiManager | Video/capturas de AP, configuración, persistencia y reapertura | `docs/evidence/wifi/` |
 | E04 | Monitor serie | Logs con lecturas, conexión y cambios de estado | `docs/evidence/logs/` |
@@ -996,6 +1006,8 @@ Las siguientes son actualizaciones documentales de esta intervención; no se atr
 | 2026-12-09 | §§6–9 | Incorporación de RF19 y corrección de numeración | Preservar trazabilidad y consistencia de la estructura |
 | 2026-12-09 | §2.12 | Inclusión de tres capturas existentes del dashboard | Documentar evidencia gráfica con rutas relativas |
 | 2026-12-09 | RF3, RF17, §§2.5–2.6, 3.1 y 9.1 | Corrección de secuencias, estado de validación, funciones, histéresis y referencias de evidencias | Resolver observaciones de la revisión de calidad sin atribuir pruebas no realizadas |
+| 2026-12-09 | §§1.2, 2.1, 2.3, 8 y 9.1 | Incorporación del esquema actualizado y fotografías de la maqueta; registro de la discrepancia visual del divisor ECHO | Documentar el montaje aportado por el equipo y conservar la trazabilidad de los detalles por aclarar |
+| 2026-12-09 | §§2.3, 8 y 9.1 | Actualización tras la corrección del trazado del divisor ECHO | Reflejar el esquema corregido y distinguirlo de la verificación física pendiente |
 
 **Diagramas actualizados:** bloques, arquitectura Edge–Cloud, clases y flujo de datos del dashboard. El diagrama de arranque del portal se conserva como propuesta claramente identificada; el diagrama de divisor de tensión se conserva.
 
@@ -1005,4 +1017,4 @@ Las siguientes son actualizaciones documentales de esta intervención; no se atr
 
 **Inconsistencias corregidas:** intervalos actuales de medición, telemetría y `reported`; existencia del dashboard; métodos de clases; estado del portal; y nombres de sensores reportados en Shadow. La discrepancia entre `messageId` visible y la Lambda versionada queda documentada, no resuelta por esta edición.
 
-**Pendientes:** implementación y prueba de RF16; conciliación con AWS y prueba de integridad por ID; verificación de resistencias y montaje de LED; validación física y de frescura del dashboard; dos cuentas Alexa reales; y recuperación de las observaciones originales para RF19.
+**Pendientes:** implementación y prueba de RF16; conciliación con AWS y prueba de integridad por ID; contraste de los detalles eléctricos con el montaje físico; validación física y de frescura del dashboard; dos cuentas Alexa reales; y recuperación de las observaciones originales para RF19.
