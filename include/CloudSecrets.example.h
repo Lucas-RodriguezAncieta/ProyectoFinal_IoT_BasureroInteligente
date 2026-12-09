@@ -1,4 +1,6 @@
 #pragma once
+// En CloudSecrets.h definir una clave privada de 8 a 63 caracteres para el portal.
+// #define BIN_PORTAL_PASSWORD "clave-privada-elegida-por-el-equipo"
 // Copiar a CloudSecrets.h y completar localmente; no publicar el archivo privado.
 namespace CloudSecrets {
 constexpr char WIFI_SSID[] = "";
