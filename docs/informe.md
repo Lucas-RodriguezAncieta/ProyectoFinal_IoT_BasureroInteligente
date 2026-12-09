@@ -21,7 +21,7 @@ El firmware ejecuta en el Edge las funciones que requieren respuesta inmediata, 
 
 La Práctica 4 documentó un Thing físico (`basurero-grupo3-01`) y un Thing simulado (`basurero-grupo3-02`). En este último se verificó una muestra de 100 mensajes almacenados y una prueba complementaria de latencia de 10 mensajes. Esos resultados demuestran el comportamiento observado en la ruta de nube simulada, pero no equivalen a una validación extremo a extremo desde el ESP32 físico.
 
-El firmware implementa control local y comunicación Edge–Cloud, y el repositorio incluye un dashboard Streamlit que consulta DynamoDB mediante Boto3. Las capturas disponibles muestran una ejecución y registros, pero no prueban por sí solas su procedencia física ni la integridad completa. El portal cautivo exigido por RF16 no está implementado en el código revisado. La validación física, la frescura del dashboard, la conciliación del código desplegado en AWS y la atención trazable de las observaciones de la Práctica 4 permanecen pendientes.
+El firmware implementa control local, comunicación Edge–Cloud y un portal cautivo WiFiManager para RF16. El equipo reporta siete pruebas físicas funcionales satisfactorias del portal y la recuperación de servicios; la estabilidad prolongada y las latencias de extremo a extremo aún no están medidas. El repositorio incluye un dashboard Streamlit que consulta DynamoDB mediante Boto3. Las capturas disponibles muestran una ejecución y registros, pero no prueban por sí solas su procedencia física ni la integridad completa. La frescura del dashboard, la conciliación del código desplegado en AWS y la atención trazable de las observaciones de la Práctica 4 permanecen pendientes.
 
 **Palabras clave:** IoT, ESP32, AWS IoT Core, MQTT, Device Shadow, Alexa, Lambda, DynamoDB, WiFiManager, reportes.
 
@@ -66,7 +66,7 @@ Por estas limitaciones técnicas y económicas, el equipo cambió la propuesta p
 | HC-SR04 | 1 | Medir distancia a los residuos | Permite estimar el porcentaje de llenado |
 | Servo SG90 | 1 | Mover la tapa | Actuador mecánico de baja tensión |
 | LED verde y LED rojo | 2 | Indicar disponibilidad o bloqueo de apertura | Salidas GPIO 32 y 33 implementadas; indicadores visibles en la maqueta |
-| Pulsador de configuración | No confirmado en la evidencia disponible | Mecanismo previsto para solicitar la reapertura del portal WiFiManager | RF16 pendiente hasta documentar y probar el mecanismo físico |
+| Botón BOOT de la placa | 1 | Solicitar la reapertura del portal mediante GPIO0 tras el arranque normal | El equipo reporta apertura manual satisfactoria; ver §4.4 |
 
 El SG90 trabaja con alimentación de 5 V. La conexión de ECHO del HC-SR04 requiere divisor resistivo para reducir la señal de 5 V a un nivel adecuado para la entrada de 3,3 V del ESP32. Todos los actuadores deben respetar el límite de alimentación de la consigna (≤12 V DC).
 
@@ -91,7 +91,7 @@ Los RF1–RF9 corresponden a los requisitos heredados de la práctica anterior y
 | RF13 | Implementar la lógica automática y justificar su ubicación Edge/nube. | IR1, IR2 y tapa se controlan localmente; la histéresis de capacidad se calcula en nube y se aplica en Edge. | Firmware, `basurero_control_capacidad` y Shadow. | T01–T07 y T20. T20 solo se ha demostrado con Thing simulado. |
 | RF14 | Reportar modo/parámetros y permitir consultarlos/modificarlos por voz mediante Shadow. | Alexa consulta y modifica parámetros; el ESP32 reporta los valores aplicados. | Device Shadow, Lambda Alexa y firmware. | T12, T18 y T19: evidencia parcial. |
 | RF15 | Diseñar mockups de reportes sobre datos almacenados. | Requisito reemplazado en el Proyecto Final por RF17, que exige reportes funcionales con datos reales. | Se conserva como antecedente, no como criterio final independiente. | La evaluación final se realiza mediante T25–T27. |
-| RF16 | Configurar Wi-Fi mediante portal cautivo WiFiManager, persistir credenciales y permitir reabrir el portal sin reflashear. | El dispositivo debe permitir configurar una red y recuperar el portal mediante el mecanismo físico documentado. | WiFiManager y almacenamiento persistente. | T21–T23: pendiente de evidencia de implementación y prueba física. |
+| RF16 | Configurar Wi-Fi mediante portal cautivo WiFiManager, persistir credenciales y permitir reabrir el portal sin reflashear. | Configurar desde celular, recuperar la red y reabrir el portal con BOOT. | `BinNetworkManager` y `tzapu/WiFiManager@2.0.17`. | Implementado; el equipo reporta 7/7 pruebas funcionales satisfactorias (§4.4). Credenciales incorrectas T23 y métricas temporales permanecen pendientes. |
 | RF17 | Implementar dashboard/reportes con datos reales de DynamoDB, indicadores útiles y filtros por Thing y fechas. | Mostrar llenado, tendencias, eventos y alertas con filtros por dispositivo y periodo. | Streamlit y consultas Boto3 a DynamoDB. | Capturas disponibles; T25 es parcial y T26 está pendiente de comparar dashboard, DynamoDB y prototipo. |
 | RF18 | Documentar y automatizar el flujo de datos desde DynamoDB hasta reportes e indicar la frecuencia de actualización. | Extraer, transformar y actualizar los datos que consume el dashboard. | Proceso de exportación, SDK, API o mecanismo efectivamente implementado. | T27: pendiente de medir y documentar la actualización real. |
 | RF19 | Atender cada observación de la revisión de la Práctica 4. | Registrar observación, acción o justificación y evidencia. | Tabla de atención de observaciones en la sección 6. | Pendiente recuperar el listado original y completar T30. |
@@ -115,7 +115,7 @@ Los RF1–RF9 corresponden a los requisitos heredados de la práctica anterior y
 | Multiusuario | Alexa + Lambda + DynamoDB | Aislamiento de Thing por usuario | T17 |
 | Consultas y comandos Alexa | Skill + Lambda + Shadow | Respuestas y órdenes por voz | T18–T19 |
 | Histéresis de capacidad | Lambda capacidad + Shadow + Edge | `capacityLock` y desbloqueo | T20 |
-| Configuración Wi-Fi | WiFiManager | Portal y credenciales persistentes | T21–T23 |
+| Configuración Wi-Fi | `BinNetworkManager` + WiFiManager | Portal y credenciales persistentes | T21–T23 y pruebas funcionales reportadas en §4.4 |
 | Estabilidad | ESP32 + AWS | Operación continua | T24 |
 | Dashboard | Reportes + DynamoDB | Indicadores y filtros | T25–T26 |
 | Actualización de reportes | Flujo DynamoDB → dashboard | Demora de actualización | T27 |
@@ -142,7 +142,7 @@ Los objetivos se separan de los resultados. Un objetivo no se considera cumplido
 | RNF11 | Estabilidad | ≥30 minutos sin reinicios ni bloqueos | Monitor serie y registros durante 30 min | Por medir |
 | RNF12 | Fiabilidad mecánica | 20/20 ciclos completos | Registrar 20 ciclos | Por medir |
 | RNF13 | Rechazo de datos inválidos | 100 % de los casos inválidos de T15 tratados de forma segura | Ejecutar cinco payloads inválidos | Por medir |
-| RNF14 | Configuración Wi-Fi | Portal funcional, credenciales persistentes y reapertura sin reflashear | T21–T23 | Por medir |
+| RNF14 | Configuración Wi-Fi | Portal funcional, credenciales persistentes y reapertura sin reflashear | T21–T23 y medición temporal | Funciones reportadas como satisfactorias; credenciales incorrectas y tiempo de configuración por verificar |
 | RNF15 | Frescura del dashboard | Cumplir la frecuencia de actualización declarada por el proyecto | 10 mediciones DynamoDB → dashboard | Por medir |
 | RNF16 | Exactitud del dashboard | Indicadores y filtros coinciden con DynamoDB | Comparación de registros y agregados | Por medir |
 | RNF17 | Seguridad | Aislamiento por Thing y permisos mínimos | Pruebas positivas/negativas y revisión IAM/IoT | Por medir |
@@ -177,8 +177,11 @@ flowchart TB
       SENS["IR1 + IR2 + HC-SR04"] --> ESP["ESP32 / SmartBin"]
       ESP --> ACT["Servo SG90"]
       ESP --> LED["LED verde GPIO32 / rojo GPIO33"]
-      WIFI["networkTask: WiFiManager / AWSIoTManager / ShadowManager"] <-->|"Colas FreeRTOS"| ESP
+      WIFI["networkTask: BinNetworkManager / AWSIoTManager / ShadowManager"] <-->|"Colas FreeRTOS"| ESP
+      PORTAL["Portal cautivo WiFiManager · Basurero-Config"]
+      WIFI --> PORTAL
     end
+    PHONE["Celular del usuario"] <-->|"Configurar Wi-Fi"| PORTAL
     WIFI <-->|"MQTT/TLS; reported / delta"| IOT["AWS IoT Core"]
     IOT <--> SHADOW
     IOT --> RT["Rule telemetría"]
@@ -265,10 +268,25 @@ classDiagram
       +close()
       +update(now)
     }
-    class WiFiManager {
+    class BinNetworkManager {
       +begin()
       +update()
       +ready() bool
+      -startPortal(now)
+      -updateButton(now)
+      -startConnection(now)
+    }
+    class WiFiManager {
+      +startConfigPortal(name, password)
+      +process()
+      +stopConfigPortal()
+      +getConfigPortalActive() bool
+    }
+    class Main {
+      <<module>>
+      +setup()
+      +loop()
+      +networkTask()
     }
     class AWSIoTManager {
       +begin(handler)
@@ -290,10 +308,13 @@ classDiagram
     SmartBin *-- ObstacleSensor
     SmartBin *-- UltrasonicSensor
     SmartBin *-- LidServo
+    Main ..> SmartBin : inicializa y actualiza
+    Main ..> BinNetworkManager : networkTask
+    BinNetworkManager *-- WiFiManager : portal externo
     ShadowManager --> AWSIoTManager : referencia
 ```
 
-`setup()` y `loop()` en `src/main.cpp` coordinan `SmartBin`; `networkTask()` crea y usa `WiFiManager`, `AWSIoTManager` y `ShadowManager`. Las colas FreeRTOS enlazan ambas partes; no son clases ni métodos adicionales del diagrama.
+`Main` representa el módulo `src/main.cpp`, no una clase C++. `setup()` y `loop()` coordinan `SmartBin`; `networkTask()` crea y usa `BinNetworkManager`, `AWSIoTManager` y `ShadowManager`. `BinNetworkManager` contiene una instancia de la clase externa `WiFiManager`. Las colas FreeRTOS enlazan ambas partes.
 
 Las Lambdas utilizan una estructura funcional/serverless, no clases del firmware. Por ello se documentan en un diagrama separado:
 
@@ -414,26 +435,51 @@ La función de capacidad actualiza `desired.capacityLock` en el Shadow. El ESP32
 
 RF16 exige que el usuario pueda configurar una red Wi-Fi mediante un portal cautivo WiFiManager, que las credenciales se conserven después de reiniciar y que el portal pueda reabrirse sin reflashear el firmware.
 
-El flujo funcional que debe cumplir el dispositivo es:
+El flujo implementado se ejecuta desde `networkTask()`, sin crear una tarea independiente para el portal. El siguiente diagrama resume las rutas de arranque y reapertura; los intentos de conexión y servicios de red pueden requerir tiempo de procesamiento.
 
 ```mermaid
-flowchart TD
-    A["Encendido del ESP32"] --> B{"¿Se solicitó abrir el portal?"}
-    B -- Sí --> P["Iniciar AP y portal WiFiManager"]
-    B -- No --> C{"¿Hay credenciales guardadas?"}
-    C -- No --> P
-    C -- Sí --> D["Intentar conexión Wi-Fi"]
-    D --> E{"¿Conectó?"}
-    E -- Sí --> F["Conectar MQTT/TLS"]
-    E -- No --> P
-    P --> G["Usuario selecciona red e ingresa clave"]
-    G --> H["Guardar credenciales persistentes"]
-    H --> D
-    F --> I["Sincronizar Device Shadow"]
-    I --> J["Operación normal"]
+sequenceDiagram
+    actor U as Usuario con celular
+    participant M as networkTask / BinNetworkManager
+    participant W as WiFiManager / WiFi
+    participant N as Red / NTP
+    participant A as AWSIoTManager
+    participant S as ShadowManager
+    Note over M: Arranque normal del ESP32
+    M->>W: begin y consultar red guardada
+    alt Existe red guardada
+        M->>W: Intentar conexión guardada
+    else Sin red guardada y con credenciales iniciales
+        M->>W: Intentar CloudSecrets como alternativa inicial
+    else Sin credenciales iniciales
+        Note over M: Se requiere el portal
+    end
+    opt Portal abierto por falta de credenciales, fallo de conexión o BOOT 3 s
+        M->>W: Iniciar portal si la clave privada es válida
+        U->>W: Conectar al AP y configurar SSID y contraseña
+        W->>N: Intentar la red seleccionada y guardar credenciales
+        W-->>M: Portal cerrado tras conexión satisfactoria
+    end
+    M->>N: Solicitar sincronización horaria NTP
+    M->>A: ready cuando Wi-Fi y reloj están disponibles
+    A->>N: Conectar MQTT/TLS a AWS IoT Core
+    A-->>M: MQTT conectado
+    M->>S: onConnected()
+    S->>A: Suscribirse y solicitar Shadow get
+    A-->>S: Respuesta get o delta por callback
+    S->>M: Encolar desired para control local
+    Note over S: report publica reported tras sincronizar
 ```
 
-**Estado de RF16: no implementado en el firmware revisado.** `src/WiFiManager.cpp` define una clase propia que conecta en modo estación con `CloudSecrets` y reintenta; `platformio.ini` no declara la librería de portal cautivo. El diagrama anterior es una propuesta: falta incorporar el portal, persistir sus credenciales y definir un mecanismo de reapertura sin reflasheo. El GPIO y dispositivo físico de reapertura aún no están decididos. T21–T23 deben verificarse después de implementar el flujo.
+**Estado de RF16:** implementado en `BinNetworkManager` con `tzapu/WiFiManager@2.0.17`. El equipo reporta siete pruebas físicas funcionales satisfactorias (§4.4). La estabilidad prolongada, la latencia de extremo a extremo y el caso específico de credenciales incorrectas no quedan acreditados por ese reporte.
+
+Al iniciar, `begin()` habilita persistencia Wi-Fi y prioriza las credenciales guardadas; solo si no existe una red guardada utiliza las credenciales iniciales de `CloudSecrets`. Si no hay credenciales inicia el portal; si un intento de conexión supera 20 s, desconecta e intenta abrirlo según el periodo de espera entre portales. El celular se conecta al AP `Basurero-Config`, selecciona la red y envía SSID y contraseña. El AP requiere `BIN_PORTAL_PASSWORD`, definida privadamente en `CloudSecrets.h`, con longitud de 8 a 63 caracteres; una clave ausente o inválida impide abrirlo.
+
+El botón BOOT se lee en GPIO0 con `INPUT_PULLUP`, antirrebote de 50 ms y pulsación mantenida de 3 s. Debe arrancarse normalmente, soltar el botón y luego mantenerlo pulsado; presionarlo no borra las credenciales. La selección de GPIO0 en el arranque también interviene en el modo de programación, por lo que no se debe mantener BOOT al reiniciar para solicitar el portal.
+
+`update()` atiende `process()` con el portal configurado en modo no bloqueante. Tras una conexión satisfactoria, la librería lo cierra; si permanece activo, el firmware llama a `stopConfigPortal()` al cumplirse 300.000 ms. Después aplica un periodo de 60 s entre aperturas automáticas; la detección manual de BOOT se mantiene disponible. El modo no bloqueante evita esperar indefinidamente la interacción del usuario, aunque la librería puede emplear tiempo interno al procesar conexiones; no constituye una garantía de latencia.
+
+El almacenamiento persistente de Wi-Fi conserva la red configurada sin borrar toda la NVS. Los espacios `bin-shadow` y `bin-messages` continúan reservados para el último ID de comando y la secuencia de `messageId`. Mientras el portal está activo `ready()` devuelve falso, por lo que `AWSIoTManager` desconecta MQTT; el `loop()` de control sigue independiente. Al recuperar Wi-Fi se solicita NTP y, cuando el reloj cumple la condición de validez, se restablece MQTT/TLS. `ShadowManager::onConnected()` renueva suscripciones y solicita el Shadow; `onMessage()` procesa `desired` o `delta` y `report()` publica `reported` posteriormente. La validez del reloj no prueba por sí sola que la sincronización NTP recién solicitada ya haya terminado.
 
 ## 2.8 Especificación del Device Shadow
 
@@ -578,7 +624,7 @@ No publicar certificados privados, claves AWS, contraseñas WiFi, tokens ni arch
 
 `src/main.cpp` ejecuta el control local en `loop()` y crea `networkTask` en el núcleo 0. Las colas FreeRTOS tienen capacidad de una instantánea, ocho comandos y dieciséis eventos; la tarea de red espera 20 ms por iteración.
 
-`SmartBin.cpp` coordina sensores, servo, modos y prioridades. `LidServo.cpp` mueve la tapa gradualmente. `UltrasonicSensor.cpp` obtiene varias muestras, descarta lecturas inválidas y calcula la mediana. `WiFiManager.cpp`, `AWSIoTManager.cpp` y `ShadowManager.cpp` gestionan la conectividad, MQTT/TLS y sincronización.
+`SmartBin.cpp` coordina sensores, servo, modos y prioridades. `LidServo.cpp` mueve la tapa gradualmente. `UltrasonicSensor.cpp` obtiene varias muestras, descarta lecturas inválidas y calcula la mediana. `BinNetworkManager.cpp`, `AWSIoTManager.cpp` y `ShadowManager.cpp` gestionan la conectividad, MQTT/TLS y sincronización.
 
 | Módulo | Responsabilidad |
 |---|---|
@@ -587,7 +633,7 @@ No publicar certificados privados, claves AWS, contraseñas WiFi, tokens ni arch
 | `ObstacleSensor` | Detectar obstáculo y filtrar liberación |
 | `UltrasonicSensor` | Medir distancia, validar ecos y obtener mediana |
 | `LidServo` | Controlar posición solicitada y movimiento gradual del SG90 |
-| `WiFiManager` | Configurar y mantener conectividad WiFi |
+| `BinNetworkManager` | Gestionar conexión Wi-Fi, BOOT y portal mediante la librería externa `WiFiManager` |
 | `AWSIoTManager` | Gestionar conexión MQTT/TLS, publicación y suscripción |
 | `ShadowManager` | Obtener Shadow, procesar `delta` y actualizar `reported` |
 | `src/main.cpp`: `setup()`, `loop()` y `networkTask()` | Inicializar componentes y coordinar control local y tarea de red |
@@ -655,7 +701,9 @@ Adjuntar:
 
 ## 3.4 Implementación de WiFiManager (RF16)
 
-**Estado: no implementado.** La clase propia `WiFiManager` en `src/WiFiManager.cpp` conecta como estación con credenciales de `CloudSecrets`, reintenta y espera sincronización NTP para TLS. No implementa AP ni portal cautivo, y `platformio.ini` no incluye la librería correspondiente. RF16 requiere incorporar el portal, persistir las credenciales introducidas y documentar un mecanismo de reapertura sin reprogramar. El mecanismo físico y su GPIO están pendientes de diseño y validación. La persistencia de IDs en NVS no demuestra persistencia de credenciales introducidas en un portal.
+La clase propia anterior `WiFiManager` se renombró a `BinNetworkManager` en `include/BinNetworkManager.h` y `src/BinNetworkManager.cpp` para distinguirla de la librería externa `tzapu/WiFiManager@2.0.17`, declarada en `platformio.ini`. Su instancia `portal_` se administra desde `networkTask()` mediante `begin()` y `update()`; `ready()` integra la condición de disponibilidad para AWS. La sección 2.7 detalla la prioridad de credenciales, el AP, BOOT, los tiempos y la recuperación de Shadow. `BIN_PORTAL_PASSWORD` se define únicamente en el archivo privado `CloudSecrets.h`; no se incluye su valor en el informe ni en la plantilla pública.
+
+El equipo reporta 7/7 pruebas físicas funcionales satisfactorias, sin que este informe disponga de capturas o registros adjuntos de esa campaña. El ensayo de estabilidad de 30 minutos, los tiempos repetidos y el caso de credenciales incorrectas permanecen por validar.
 
 ## 3.5 Implementación de los reportes (RF17–RF18)
 
@@ -683,7 +731,7 @@ Estructura principal presente en el repositorio:
 
 | Cambio / acción | Motivo | Evidencia disponible o requerida | Requisito |
 |---|---|---|---|
-| Portal WiFiManager | Configurar redes nuevas sin reflashear | Código y evidencias T21–T23; pendientes | RF16 |
+| Portal WiFiManager | Configurar redes nuevas sin reflashear | Código implementado y 7/7 pruebas funcionales reportadas; registros adjuntos y T23 pendientes | RF16 |
 | Reportes con datos reales | Pasar de mockups a indicadores útiles | Dashboard y capturas disponibles; correlación con prototipo y T25–T26 pendientes | RF17 |
 | Flujo de actualización | Documentar DynamoDB → reportes | Código de consulta disponible; permisos y mediciones T27 pendientes | RF18 |
 | Modelo DynamoDB explícito | Documentar estructura y patrones de acceso | PK/SK documentadas; export de tablas requerido para confirmar índices y TTL | RF19 |
@@ -732,8 +780,8 @@ Criterios de registro:
 | T18 | Consultas mediante Alexa | Consultar nivel de llenado, estado de tapa y modo. | Alexa responde con datos reales y reconoce datos no disponibles. | **PARCIAL:** consultas descritas en el registro; falta evidencia de todos los casos. |
 | T19 | Comandos por voz y seguridad | Ordenar abrir, cerrar y cambiar modo; probar IR2 y usuario no vinculado. | Comandos autorizados funcionan, IR2 protege y usuarios no vinculados no acceden. | **PARCIAL:** se describe control físico por Alexa; faltan pruebas completas de IR2 y usuario no vinculado. |
 | T20 | Bloqueo por llenado (Edge/Cloud) | Simular el umbral de bloqueo, probar apertura automática y reducir llenado hasta desbloqueo. | Lambda aplica el bloqueo, el ESP32 lo respeta y el desbloqueo sigue la histéresis configurada. | **PARCIAL:** secuencia 95/85/80 documentada para Thing simulado; falta validar el ciclo completo en el ESP32 físico. |
-| T21 | Portal de configuración Wi-Fi (WiFiManager) | Borrar las credenciales guardadas y reiniciar el ESP32. Conectar un teléfono al punto de acceso generado y acceder al portal cautivo. | El portal permite configurar una red Wi-Fi sin necesidad de reflashear el firmware. | PENDIENTE |
-| T22 | Persistencia y reapertura del portal Wi-Fi | Guardar credenciales, reiniciar el ESP32 y comprobar la conexión automática. Después, ejecutar el mecanismo documentado para volver a abrir el portal. | Las credenciales persisten tras reiniciar y el portal puede abrirse nuevamente sin reflashear. | PENDIENTE |
+| T21 | Portal de configuración Wi-Fi (WiFiManager) | Sin credenciales guardadas, iniciar el ESP32, conectar un teléfono al punto de acceso generado y acceder al portal cautivo. | El portal permite configurar una red Wi-Fi sin necesidad de reflashear el firmware. | SATISFACTORIO SEGÚN REPORTE DEL EQUIPO: apertura automática y configuración desde celular; sin evidencia gráfica adjunta. |
+| T22 | Persistencia y reapertura del portal Wi-Fi | Guardar credenciales, reiniciar el ESP32 y comprobar la conexión automática. Después, ejecutar el mecanismo documentado para volver a abrir el portal. | Las credenciales persisten tras reiniciar y el portal puede abrirse nuevamente sin reflashear. | SATISFACTORIO SEGÚN REPORTE DEL EQUIPO: persistencia y apertura mediante BOOT; sin evidencia gráfica adjunta. |
 | T23 | Credenciales Wi-Fi inválidas | Introducir una contraseña incorrecta o seleccionar una red no disponible desde el portal. | El dispositivo informa el fallo y permite volver a configurar la conexión sin quedar bloqueado. | PENDIENTE |
 | T24 | Estabilidad continua | Mantener el ESP32 funcionando durante al menos 30 minutos, registrando conexiones, lecturas y posibles reinicios. | El sistema funciona durante 30 minutos sin bloqueos ni reinicios inesperados. | PENDIENTE |
 | T25 | Dashboard: filtros por Thing y fechas | Abrir el dashboard y filtrar los registros por dispositivo y diferentes rangos de fechas. | Muestra únicamente los registros correspondientes al Thing y periodo seleccionados. | PARCIAL: capturas disponibles; falta comparar sistemáticamente filtros y registros. |
@@ -761,7 +809,7 @@ Los requisitos no funcionales requieren registrar una operación continua de al 
 | Ciclos mecánicos | 20/20 exitosos | Por medir |
 | Rechazo de mensajes inválidos | 100 % | Por medir |
 | Estabilidad del sistema | ≥30 minutos sin reinicios ni bloqueos | Por medir |
-| Configuración Wi-Fi | Portal funcional y persistencia de credenciales | Por medir |
+| Configuración Wi-Fi | Portal funcional y persistencia de credenciales | Funciones reportadas como satisfactorias; tiempo de configuración por medir |
 | Actualización del dashboard | Según frecuencia declarada | Por medir |
 | Exactitud del dashboard | Coincidencia con datos de DynamoDB | Por medir |
 | Seguridad de acceso | Aislamiento de usuarios y permisos mínimos | Por medir |
@@ -772,6 +820,22 @@ Los requisitos no funcionales requieren registrar una operación continua de al 
 ### Evidencias físicas y observaciones preliminares
 
 Los registros [T01](../test/evidencias/T01-monitor-serie.md) y [T02](../test/evidencias/T02-monitor-serie.md) documentan actividad del prototipo y las limitaciones indicadas en la matriz. El equipo refiere observaciones físicas recientes de 3 a 6 s; no se dispone aquí de una serie trazable que precise cada intervalo, sus condiciones, media y máximo. Se consideran preliminares, sin asociarlas a una latencia específica ni usarlas para declarar cumplimiento.
+
+### Pruebas funcionales físicas de RF16 reportadas por el equipo
+
+El equipo informa que realizó las siguientes siete pruebas físicas. Los resultados se registran según su reporte; no se adjuntaron fotografías, videos ni registros de esta campaña en el informe.
+
+| Prueba | Resultado reportado |
+|---|---|
+| Apertura automática del portal | Superada |
+| Configuración desde celular | Superada |
+| Persistencia después de reiniciar | Superada |
+| Apertura manual mediante BOOT | Superada |
+| Funcionamiento local durante el portal | Superada |
+| Recuperación de AWS IoT Core | Superada |
+| Recuperación del Device Shadow | Superada |
+
+**Resultado: 7/7 pruebas satisfactorias según las pruebas físicas reportadas por el equipo.** Esta lista no acredita el comportamiento ante credenciales incorrectas de T23, la estabilidad continua de T24 ni una campaña de latencia de extremo a extremo con repeticiones, media y máximo.
 
 ### T16 — Integridad y latencia en la nube simulada
 
@@ -831,7 +895,7 @@ Se documentaron 110 registros reales de `basurero-grupo3-01`, con una mediana de
 - **T17:** la [captura de vinculaciones](https://github.com/Lucas-RodriguezAncieta/ProyectoFinal_IoT_BasureroInteligente/blob/main/docs/aws/evidencias/multithing/01-vinculaciones.png) muestra asociaciones con ambos Things y el [Shadow del Thing 02](https://github.com/Lucas-RodriguezAncieta/ProyectoFinal_IoT_BasureroInteligente/blob/main/docs/aws/evidencias/multithing/03-shadow-thing02.png) muestra 35 % simulado. La segunda identidad y el segundo Thing son simulados.
 - **T20:** con umbral de 90 %, la secuencia simulada de 95 %, 85 % y 80 % solicitó bloqueo, conservó el bloqueo y solicitó desbloqueo, respectivamente. No demuestra el ciclo físico completo en el ESP32.
 
-Las pruebas T04–T09, T15 y T21–T30, así como las métricas no medidas, permanecen pendientes o parciales según la matriz. No deben cambiarse a aprobadas sin evidencia nueva.
+Las pruebas T04–T09, T15 y T23–T30, así como las métricas no medidas, permanecen pendientes o parciales según la matriz. T21 y T22 se registran como satisfactorias según el reporte del equipo, con el alcance indicado arriba.
 
 ## 4.5 Registro de mediciones repetidas
 
@@ -852,7 +916,7 @@ Para cada requisito temporal se debe guardar el valor de cada repetición y calc
 | T16 | Integridad y latencia probadas con Thing simulado y QoS 1 | No prueba la ruta física con QoS 0 | Repetir con Thing físico e IDs únicos | Pendiente |
 | T17 | Segunda identidad/Thing simulado | No demuestra aislamiento entre dos cuentas reales | Probar dos usuarios reales y un usuario no vinculado | Pendiente |
 | T20 | Histéresis probada con Thing simulado | No demuestra aplicación física del bloqueo | Ejecutar ciclo completo en ESP32 físico | Pendiente |
-| RF16 | Sin evidencia final de portal WiFiManager | No permite confirmar configuración persistente | Implementar y ejecutar T21–T23 | Pendiente |
+| RF16 | Portal implementado y 7/7 pruebas funcionales físicas reportadas; no se adjuntaron registros de esa campaña | Los resultados adicionales y el comportamiento ante credenciales incorrectas siguen sin evidenciarse | Conservar registros disponibles y verificar T23 y tiempos | Parcial: documentación complementaria pendiente |
 | RF17–RF18 | Dashboard y capturas disponibles, sin correlación completa con prototipo ni medición de frescura | No permite confirmar exactitud ni actualización máxima | Correlacionar registros, revisar permisos y ejecutar T25–T27 | Parcial |
 | RNF estabilidad | No existe registro de 30 minutos continuos | No permite declarar estabilidad | Ejecutar T24 | Pendiente |
 | RNF seguridad | IAM/IoT policies no tienen revisión final adjunta | No permite declarar mínimo privilegio | Ejecutar T28 y versionar políticas sanitizadas | Pendiente |
@@ -872,7 +936,7 @@ Para cada requisito temporal se debe guardar el valor de cada repetición y calc
 | Rules, Lambda y DynamoDB | Tres reglas y tres funciones Lambda documentadas | T13–T14 parciales; faltan invocaciones y muestras completas correlacionadas |
 | Integridad y latencia | 100/100 mensajes y 10/10 mensajes encontrados en pruebas cloud simuladas | No equivale a validación extremo a extremo del ESP32 físico |
 | Histéresis | Secuencia 95/85/80 documentada con Thing simulado | Falta ciclo físico |
-| WiFiManager | Requisito incorporado al Proyecto Final | RF16 y T21–T23 pendientes |
+| WiFiManager | Portal implementado; el equipo reporta 7/7 pruebas físicas funcionales satisfactorias | Sin capturas adjuntas de la campaña; T23 y tiempos siguen pendientes |
 | Dashboard | Streamlit y Boto3 implementados; existen capturas de filtros, indicadores e historial | RF17–RF18 y T25–T27 requieren correlación, permisos y medición de frescura |
 
 ## 5.2 Análisis Edge / Nube
@@ -926,7 +990,7 @@ El plan `test/Pruebas.md` identifica T30 como revisión de observaciones de MGR,
 
 5. El porcentaje de llenado y el estado de la tapa deben interpretarse como estimaciones. La calibración del HC-SR04, la realimentación física del servo, la respuesta Edge, la reconexión y el comportamiento ante pérdida de red requieren mediciones controladas para declarar su cumplimiento.
 
-6. El portal RF16 sigue sin implementar. Para RF17–RF18 existen código y capturas del dashboard; faltan correlación con datos físicos, permisos y medición de frescura. RF19 requiere recuperar las observaciones originales y trazar su atención.
+6. El portal RF16 está implementado y el equipo reporta 7/7 pruebas físicas funcionales satisfactorias; faltan registros adjuntos y validar estabilidad y tiempos. Para RF17–RF18 existen código y capturas del dashboard; faltan correlación con datos físicos, permisos y medición de frescura. RF19 requiere recuperar las observaciones originales y trazar su atención.
 
 7. El resultado final debe evaluarse con evidencia del prototipo físico, configuración AWS y reportes reales. Las simulaciones son útiles para probar servicios cloud, pero no reemplazan la validación del sistema completo.
 
@@ -938,7 +1002,7 @@ El plan `test/Pruebas.md` identifica T30 como revisión de observaciones de MGR,
 
 3. Medir por separado el tiempo IR1 → movimiento físico, el tiempo de actualización de capacidad en nube y el tiempo DynamoDB → dashboard. Realizar al menos diez repeticiones e informar media y máximo.
 
-4. Probar el portal WiFiManager en una red nueva, con credenciales incorrectas, después de reiniciar y mediante el mecanismo de reapertura. No depender de reflashear el firmware para cambiar de red.
+4. Conservar registros de las pruebas funcionales reportadas del portal y verificar el caso de credenciales incorrectas, el tiempo de configuración y la estabilidad prolongada. No depender de reflashear el firmware para cambiar de red.
 
 5. Documentar el esquema real de DynamoDB y diseñar las consultas del reporte a partir de sus claves e índices. Evitar `Scan` innecesarios si la tabla puede consultarse por Thing y rango temporal mediante `Query`.
 
@@ -1008,13 +1072,14 @@ Las siguientes son actualizaciones documentales de esta intervención; no se atr
 | 2026-12-09 | RF3, RF17, §§2.5–2.6, 3.1 y 9.1 | Corrección de secuencias, estado de validación, funciones, histéresis y referencias de evidencias | Resolver observaciones de la revisión de calidad sin atribuir pruebas no realizadas |
 | 2026-12-09 | §§1.2, 2.1, 2.3, 8 y 9.1 | Incorporación del esquema actualizado y fotografías de la maqueta; registro de la discrepancia visual del divisor ECHO | Documentar el montaje aportado por el equipo y conservar la trazabilidad de los detalles por aclarar |
 | 2026-12-09 | §§2.3, 8 y 9.1 | Actualización tras la corrección del trazado del divisor ECHO | Reflejar el esquema corregido y distinguirlo de la verificación física pendiente |
+| 2026-12-09 | RF16, §§1–4, 5, 7–8 y 10 | Actualización de `BinNetworkManager`, diagramas y siete pruebas físicas reportadas | Reflejar la implementación del portal y distinguir el reporte del equipo de la estabilidad y las latencias aún no medidas |
 
-**Diagramas actualizados:** bloques, arquitectura Edge–Cloud, clases y flujo de datos del dashboard. El diagrama de arranque del portal se conserva como propuesta claramente identificada; el diagrama de divisor de tensión se conserva.
+**Diagramas actualizados:** bloques, arquitectura Edge–Cloud, clases, secuencia de arranque y recuperación del portal Wi-Fi y flujo de datos del dashboard. El diagrama de divisor de tensión se conserva.
 
-**Diagramas nuevos:** no se agregó un diagrama independiente; se amplió el flujo existente de reportes con los componentes reales.
+**Diagramas nuevos:** el antiguo flujo propuesto de red se sustituyó por un diagrama de secuencia de la implementación RF16; no representa una tarea FreeRTOS adicional.
 
 **Evidencias incorporadas:** tres capturas de `dashboard_basurero/evidencias/`, conservando las evidencias anteriores físicas y simuladas.
 
 **Inconsistencias corregidas:** intervalos actuales de medición, telemetría y `reported`; existencia del dashboard; métodos de clases; estado del portal; y nombres de sensores reportados en Shadow. La discrepancia entre `messageId` visible y la Lambda versionada queda documentada, no resuelta por esta edición.
 
-**Pendientes:** implementación y prueba de RF16; conciliación con AWS y prueba de integridad por ID; contraste de los detalles eléctricos con el montaje físico; validación física y de frescura del dashboard; dos cuentas Alexa reales; y recuperación de las observaciones originales para RF19.
+**Pendientes:** registros complementarios de las pruebas RF16 reportadas, credenciales incorrectas, estabilidad prolongada y mediciones temporales; conciliación con AWS y prueba de integridad por ID; contraste de los detalles eléctricos con el montaje físico; validación física y de frescura del dashboard; dos cuentas Alexa reales; y recuperación de las observaciones originales para RF19.

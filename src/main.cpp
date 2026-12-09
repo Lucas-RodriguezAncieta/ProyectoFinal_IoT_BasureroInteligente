@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include <string.h>
 #include "SmartBin.h"
-#include "WiFiManager.h"
+#include "BinNetworkManager.h"
 #include "AWSIoTManager.h"
 #include "ShadowManager.h"
 #include "CloudMessages.h"
@@ -33,7 +33,7 @@ static void emitEvent(const char* type,const char* origin,const char* detail,con
   if (xQueueSend(events,&e,0)!=pdTRUE) Serial.println("Cola de eventos llena; evento descartado.");
 }
 static void networkTask(void*) {
-  WiFiManager wifi;
+  BinNetworkManager wifi;
   AWSIoTManager aws;
   ShadowManager shadow(aws,commands);
   shadowHandler=&shadow;
