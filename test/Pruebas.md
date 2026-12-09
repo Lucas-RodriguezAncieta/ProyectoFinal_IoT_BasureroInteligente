@@ -35,7 +35,7 @@ Se mantienen las pruebas T01–T20 con sus estados y evidencias actuales. Se inc
 | T27 | Actualización del dashboard | Insertar un nuevo registro en DynamoDB y medir cuánto tarda en aparecer en el dashboard. Repetir 5 veces. | Los datos se actualizan según la frecuencia establecida y se registra el tiempo real de actualización. | PENDIENTE |
 | T28 | Seguridad y permisos AWS | Revisar las políticas IoT, roles IAM y permisos de Lambda y DynamoDB. Intentar realizar una operación no autorizada con una identidad de prueba. | Los servicios cuentan con permisos mínimos necesarios y las operaciones no autorizadas son rechazadas. | PENDIENTE |
 | T29 | Coste operativo de AWS | Documentar los servicios utilizados, región, volumen de mensajes, almacenamiento y consultas. Comparar la estimación con la facturación disponible. | Se obtiene una estimación mensual reproducible y se identifican los posibles costes adicionales. | **PARCIAL:** proyección preliminar de ≈0,55 USD/mes; faltan fuentes de tarifas y contraste con la cuenta. |
-| T30 | Corrección de observaciones MGR | Revisar las observaciones de MGR y comprobar las correcciones realizadas en el informe, código, arquitectura, configuración AWS y evidencias. | Cada observación queda corregida y respaldada por evidencia o identificada como pendiente con su justificación. | PENDIENTE |
+
 
 ## 2. Registro de métricas
 
