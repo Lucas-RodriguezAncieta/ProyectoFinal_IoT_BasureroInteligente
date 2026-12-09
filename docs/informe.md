@@ -7,21 +7,21 @@
 **Caso de uso:** Basurero inteligente con control local, monitoreo remoto y asistencia por voz  
 **Thing físico documentado:** `basurero-grupo3-01`  
 **Thing adicional de pruebas:** `basurero-grupo3-02` (simulado; no representa un segundo prototipo físico)  
-**Fecha de actualización del informe:** 7 de diciembre de 2026  
+**Fecha de actualización del informe:** 9 de diciembre de 2026  
 **Repositorio:** https://github.com/Lucas-RodriguezAncieta/ProyectoFinal_IoT_BasureroInteligente  
-**Versión del informe:** 2.2 — informe final consolidado para la entrega del Proyecto Final  
+**Versión del informe:** actualización documental del estado inspeccionado en diciembre de 2026  
 
 ---
 
 ## Resumen
 
-El proyecto desarrolla un basurero inteligente que automatiza la apertura y el cierre de la tapa, detecta obstáculos en la zona supervisada, estima el nivel de llenado y permite consultar o solicitar acciones mediante Alexa. El prototipo utiliza un ESP32 DOIT DevKit V1, dos sensores infrarrojos, un sensor ultrasónico HC-SR04 y un servomotor SG90.
+El proyecto desarrolla un basurero inteligente que automatiza la apertura y el cierre de la tapa, detecta obstáculos en la zona supervisada, estima el nivel de llenado y permite consultar o solicitar acciones mediante Alexa. El prototipo utiliza un ESP32 DOIT DevKit V1, dos sensores infrarrojos, un sensor ultrasónico HC-SR04, un servomotor SG90 y dos indicadores LED controlados por el firmware.
 
 El firmware ejecuta en el Edge las funciones que requieren respuesta inmediata, mientras que AWS IoT Core recibe la telemetría y los eventos mediante MQTT/TLS. Device Shadow sincroniza los estados deseados y reportados. Tres reglas de AWS IoT gestionan los flujos de telemetría, eventos y capacidad; las funciones Lambda procesan los mensajes, almacenan información en DynamoDB y aplican la lógica de capacidad. La skill de Alexa utiliza una función Lambda para resolver el Thing asociado al usuario y consultar o modificar su Shadow.
 
 La Práctica 4 documentó un Thing físico (`basurero-grupo3-01`) y un Thing simulado (`basurero-grupo3-02`). En este último se verificó una muestra de 100 mensajes almacenados y una prueba complementaria de latencia de 10 mensajes. Esos resultados demuestran el comportamiento observado en la ruta de nube simulada, pero no equivalen a una validación extremo a extremo desde el ESP32 físico.
 
-El Proyecto Final amplía el sistema con configuración WiFi mediante portal cautivo WiFiManager (RF16), reportes construidos con datos reales de DynamoDB (RF17), automatización y documentación del flujo de datos hasta los reportes (RF18) y trazabilidad de mejoras y evidencias de validación (RF19). La implementación y las mediciones de estos nuevos requisitos deben completarse y respaldarse con evidencias del repositorio antes de declarar el sistema final validado.
+El firmware implementa control local y comunicación Edge–Cloud, y el repositorio incluye un dashboard Streamlit que consulta DynamoDB mediante Boto3. Las capturas disponibles muestran una ejecución y registros, pero no prueban por sí solas su procedencia física ni la integridad completa. El portal cautivo exigido por RF16 no está implementado en el código revisado. La validación física, la frescura del dashboard, la conciliación del código desplegado en AWS y la atención trazable de las observaciones de la Práctica 4 permanecen pendientes.
 
 **Palabras clave:** IoT, ESP32, AWS IoT Core, MQTT, Device Shadow, Alexa, Lambda, DynamoDB, WiFiManager, reportes.
 
@@ -65,6 +65,7 @@ Por estas limitaciones técnicas y económicas, el equipo cambió la propuesta p
 | Sensor IR2 de obstáculos | 1 | Detectar un obstáculo en la zona supervisada durante el cierre | Permite detener/reabrir ante una detección |
 | HC-SR04 | 1 | Medir distancia a los residuos | Permite estimar el porcentaje de llenado |
 | Servo SG90 | 1 | Mover la tapa | Actuador mecánico de baja tensión |
+| LED verde y LED rojo | 2 | Indicar disponibilidad o bloqueo de apertura | Salidas GPIO 32 y 33 implementadas; montaje y resistencias por verificar físicamente |
 | Pulsador de configuración | No confirmado en la evidencia disponible | Mecanismo previsto para solicitar la reapertura del portal WiFiManager | RF16 pendiente hasta documentar y probar el mecanismo físico |
 
 El SG90 trabaja con alimentación de 5 V. La conexión de ECHO del HC-SR04 requiere divisor resistivo para reducir la señal de 5 V a un nivel adecuado para la entrada de 3,3 V del ESP32. Todos los actuadores deben respetar el límite de alimentación de la consigna (≤12 V DC).
@@ -77,9 +78,9 @@ Los RF1–RF9 corresponden a los requisitos heredados de la práctica anterior y
 |---|---|---|---|---|
 | RF1 | Capturar datos del entorno mediante sensores. | IR1 detecta proximidad, IR2 detecta obstáculos y HC-SR04 mide distancia a los residuos. | `ProximitySensor`, `ObstacleSensor`, `UltrasonicSensor`. | T01, T05, T06, T08 y T09. T01 tiene evidencia física; las demás verificaciones permanecen pendientes. |
 | RF2 | Reportar periódicamente los valores de sensores y el estado del actuador en `reported` del Shadow. | Se reportan estados de sensores, distancia, llenado estimado y estado estimado de tapa. | `ShadowManager` y publicación MQTT. | T11–T12: conexión y Shadow observados; falta correlacionar registros y medir intervalos completos. |
-| RF3 | Recibir cambios de `desired`/`delta`, aplicarlos y confirmar el resultado en `reported`. | El ESP32 recibe comandos y parámetros, valida restricciones locales y actualiza el estado reportado. | `ShadowManager`, `SmartBin` y `Application`. | T12 y T19: sincronización observada parcialmente; falta evidencia correlacionada de solicitud, aplicación y reporte. |
+| RF3 | Recibir cambios de `desired`/`delta`, aplicarlos y confirmar el resultado en `reported`. | El ESP32 recibe comandos y parámetros, valida restricciones locales y actualiza el estado reportado. | `ShadowManager`, `SmartBin` y `setup()`, `loop()` y `networkTask()` de `src/main.cpp`. | T12 y T19: sincronización observada parcialmente; falta evidencia correlacionada de solicitud, aplicación y reporte. |
 | RF4 | Responder en español consultas por voz sobre el valor del sensor leyendo `reported` del Thing vinculado. | Alexa consulta el último porcentaje de llenado reportado; no fuerza una nueva medición instantánea. | Skill Alexa y Lambda `basurero_alexa`. | T18: consultas descritas; faltan evidencias de todos los intents. |
-| RF5 | Ejecutar comandos por voz sobre el actuador modificando `desired` del Thing vinculado. | Alexa solicita abrir/cerrar; el ESP32 valida modo, obstáculo y bloqueo antes de actuar. | Lambda `basurero_alexa`, Shadow y firmware. | T19: control físico descrito; faltan repeticiones y correlación completa. |
+| RF5 | Ejecutar comandos por voz sobre el actuador modificando `desired` del Thing vinculado. | Alexa solicita abrir/cerrar; el ESP32 comprueba disponibilidad del servo y bloqueo para abrir, y gestiona obstáculos durante el cierre. | Lambda `basurero_alexa`, Shadow y firmware. | T19: control físico descrito; faltan repeticiones y correlación completa. |
 | RF6 | Responder consultas por voz sobre el estado del actuador. | Alexa lee `reported.lidState`, que es un estado estimado por el firmware. | Skill Alexa y Lambda `basurero_alexa`. | T18: evidencia parcial; no se debe presentar el estado como posición medida por realimentación. |
 | RF7 | Permitir que un usuario vincule su objeto mediante identificador/código y conservar la asociación. | La asociación se guarda en DynamoDB por `userId` y `thingName`. | Lambda `basurero_alexa` y tabla `basurero_usuarios`. | T17: existe una asociación física y otra simulada; falta probar dos cuentas reales. |
 | RF8 | Resolver el Thing asociado al usuario en cada solicitud y orientar al usuario si no tiene asociación. | El backend obtiene `userId` de la solicitud Alexa y resuelve su Thing antes de consultar o modificarlo. | Lambda `basurero_alexa`. | T17 y T19: falta completar la prueba con usuario no vinculado y demostrar aislamiento. |
@@ -91,9 +92,9 @@ Los RF1–RF9 corresponden a los requisitos heredados de la práctica anterior y
 | RF14 | Reportar modo/parámetros y permitir consultarlos/modificarlos por voz mediante Shadow. | Alexa consulta y modifica parámetros; el ESP32 reporta los valores aplicados. | Device Shadow, Lambda Alexa y firmware. | T12, T18 y T19: evidencia parcial. |
 | RF15 | Diseñar mockups de reportes sobre datos almacenados. | Requisito reemplazado en el Proyecto Final por RF17, que exige reportes funcionales con datos reales. | Se conserva como antecedente, no como criterio final independiente. | La evaluación final se realiza mediante T25–T27. |
 | RF16 | Configurar Wi-Fi mediante portal cautivo WiFiManager, persistir credenciales y permitir reabrir el portal sin reflashear. | El dispositivo debe permitir configurar una red y recuperar el portal mediante el mecanismo físico documentado. | WiFiManager y almacenamiento persistente. | T21–T23: pendiente de evidencia de implementación y prueba física. |
-| RF17 | Implementar dashboard/reportes con datos reales de DynamoDB, indicadores útiles y filtros por Thing y fechas. | Mostrar llenado, tendencias, eventos y alertas con filtros por dispositivo y periodo. | Herramienta de visualización y acceso de solo lectura a DynamoDB. | T25–T26: pendiente de evidencia de dashboard funcional con datos reales. |
+| RF17 | Implementar dashboard/reportes con datos reales de DynamoDB, indicadores útiles y filtros por Thing y fechas. | Mostrar llenado, tendencias, eventos y alertas con filtros por dispositivo y periodo. | Streamlit y consultas Boto3 a DynamoDB. | Capturas disponibles; T25 es parcial y T26 está pendiente de comparar dashboard, DynamoDB y prototipo. |
 | RF18 | Documentar y automatizar el flujo de datos desde DynamoDB hasta reportes e indicar la frecuencia de actualización. | Extraer, transformar y actualizar los datos que consume el dashboard. | Proceso de exportación, SDK, API o mecanismo efectivamente implementado. | T27: pendiente de medir y documentar la actualización real. |
-| RF19 | Mantener trazabilidad de mejoras, validaciones y evidencias del sistema. | Cada mejora relevante queda vinculada con su implementación, prueba y evidencia verificable. | Registro de validaciones y evidencias del proyecto. | T30: revisión final de coherencia documental y técnica. |
+| RF19 | Atender cada observación de la revisión de la Práctica 4. | Registrar observación, acción o justificación y evidencia. | Tabla de atención de observaciones en la sección 6. | Pendiente recuperar el listado original y completar T30. |
 
 ## 1.4 Trazabilidad funcional
 
@@ -157,10 +158,12 @@ flowchart LR
     IR2["IR2: obstáculo"] --> ESP
     US["HC-SR04: distancia"] --> ESP
     ESP --> SERVO["SG90: tapa"]
+    ESP --> GREEN["LED verde: GPIO32"]
+    ESP --> RED["LED rojo: GPIO33"]
     ESP <-->|"WiFi / MQTT TLS"| AWS["AWS IoT Core"]
 ```
 
-El ESP32 recibe las señales digitales de los sensores IR y la medición ultrasónica. Ejecuta las decisiones locales y controla el SG90. La conexión de red no forma parte del lazo inmediato de protección IR2.
+El ESP32 recibe las señales digitales de los sensores IR y la medición ultrasónica. Ejecuta las decisiones locales, controla el SG90 y actualiza los indicadores usando `openingAllowed()`: sin medición válida ambos LED permanecen apagados. La conexión de red no forma parte del lazo inmediato de protección IR2. El montaje físico de los LED requiere comprobación.
 
 ## 2.2 Arquitectura general Edge / Nube
 
@@ -170,20 +173,23 @@ flowchart TB
     ALEXA --> LXA["Lambda backend Alexa"]
     LXA <--> LINK[("DynamoDB: vinculaciones")]
     LXA <-->|"Get / Update Shadow"| SHADOW[("Device Shadow")]
-    subgraph EDGE["Objeto físico — Edge"]
+    subgraph EDGE["Objeto físico — Edge / FreeRTOS"]
       SENS["IR1 + IR2 + HC-SR04"] --> ESP["ESP32 / SmartBin"]
       ESP --> ACT["Servo SG90"]
-      WIFI["WiFiManager / WiFi"] --> ESP
+      ESP --> LED["LED verde GPIO32 / rojo GPIO33"]
+      WIFI["networkTask: WiFiManager / AWSIoTManager / ShadowManager"] <-->|"Colas FreeRTOS"| ESP
     end
-    ESP <-->|"MQTT/TLS; reported / delta"| IOT["AWS IoT Core"]
+    WIFI <-->|"MQTT/TLS; reported / delta"| IOT["AWS IoT Core"]
     IOT <--> SHADOW
-    IOT --> RULES["3 IoT Rules"]
-    RULES --> LSTORE["Lambda almacenamiento"]
-    RULES --> LCAP["Lambda capacidad"]
+    IOT --> RT["Rule telemetría"]
+    IOT --> RE["Rule eventos"]
+    IOT --> RC["Rule capacidad"]
+    RT --> LSTORE["Lambda almacenamiento"]
+    RE --> LSTORE
+    RC --> LCAP["Lambda capacidad"]
     LSTORE --> HIST[("DynamoDB: historial")]
     LCAP --> SHADOW
-    HIST --> DATA["Extracción / API / SDK / CSV"]
-    DATA --> DASH["Reportes y dashboards"]
+    HIST -->|"Query paginada / Boto3"| DASH["Dashboard Streamlit / CSV"]
 ```
 
 **Flujo principal:** el ESP32 procesa los sensores, publica telemetría y eventos, AWS IoT Core enruta mensajes mediante reglas, las Lambdas validan y almacenan los datos, y los reportes consultan el histórico. Alexa consulta el estado reportado y modifica `desired` del Thing asociado al usuario. El acceso de los reportes debe ser de solo lectura y no debe exponer credenciales AWS.
@@ -197,6 +203,8 @@ flowchart TB
 | HC-SR04 TRIG | 18 | Pulso de disparo |
 | HC-SR04 ECHO | 19 | Requiere divisor resistivo antes del GPIO |
 | SG90 señal | 21 | PWM de control |
+| LED verde | 32 | Salida del firmware; conexión física y resistencia por comprobar |
+| LED rojo | 33 | Salida del firmware; conexión física y resistencia por comprobar |
 | SG90 alimentación | 5 V / VIN | Verificar corriente disponible y estabilidad; GND común |
 
 **Divisor ECHO documentado:** resistencia de 1 kΩ entre ECHO y GPIO19 y resistencia de 2 kΩ entre GPIO19 y GND. Para 5 V nominales, la tensión teórica en el nodo es aproximadamente 3,33 V. El equipo indicó que incorporó el divisor, pero la fotografía anterior no permite comprobarlo y no se dispone de medición con multímetro. Se debe añadir una fotografía actualizada del montaje y verificar también que las salidas de los módulos IR no superen 3,3 V.
@@ -210,64 +218,72 @@ flowchart LR
     R2 --> GND["GND común"]
 ```
 
-La alimentación del servo, el GND común, la estabilidad de la fuente y el montaje final deben documentarse con una fotografía real. No sustituir la fotografía por el diagrama.
+La alimentación del servo, el GND común, la estabilidad de la fuente y el montaje final deben documentarse con una fotografía real. El código asigna los LED a GPIO32 y GPIO33, pero el montaje documentado no confirma sus conexiones, polaridad ni resistencias de 220 Ω. Se deben comprobar físicamente antes de incorporarlas al esquema. No sustituir la fotografía por el diagrama.
 
 ## 2.4 Diagrama de módulos y clases del firmware
 
 ```mermaid
 classDiagram
-    class Application {
-      +setup()
-      +loop()
-      +runControlTask()
-      +runNetworkTask()
-    }
     class SmartBin {
+      +begin()
       +update()
-      +handleCommand()
-      +processSensors()
-      +controlLid()
+      +requestOpen()
+      +requestClose()
+      +openingAllowed() bool
+      -updateIndicators()
     }
     class ProximitySensor {
-      +read()
-      +isDetected()
+      +begin()
+      +update(now)
+      +detected() bool
     }
     class ObstacleSensor {
-      +read()
-      +isDetected()
+      +begin()
+      +update(now)
+      +detected() bool
     }
     class UltrasonicSensor {
-      +measureDistance()
-      +getMedianDistance()
+      +begin()
+      +start(now)
+      +update(now) Result
+      +cancel()
+      +fillPercent() float
     }
     class LidServo {
+      +begin(startOpen) bool
       +open()
       +close()
-      +update()
+      +update(now)
     }
     class WiFiManager {
-      +connect()
-      +startPortal()
+      +begin()
+      +update()
+      +ready() bool
     }
     class AWSIoTManager {
-      +connect()
-      +publish()
-      +subscribe()
+      +begin(handler)
+      +update(networkReady) bool
+      +publish(topic, payload) bool
+      +subscribe(topic) bool
     }
     class ShadowManager {
-      +getShadow()
-      +updateReported()
-      +processDelta()
+      +begin()
+      +onConnected()
+      +onDisconnected()
+      +onMessage(topic, payload, length)
+      +update(snapshot)
+      +event(event) bool
+      -applyDesired(desired, version)
+      -report(snapshot)
     }
-    Application --> SmartBin
-    SmartBin --> ProximitySensor
-    SmartBin --> ObstacleSensor
-    SmartBin --> UltrasonicSensor
-    SmartBin --> LidServo
-    Application --> WiFiManager
-    Application --> AWSIoTManager
-    AWSIoTManager --> ShadowManager
+    SmartBin *-- ProximitySensor
+    SmartBin *-- ObstacleSensor
+    SmartBin *-- UltrasonicSensor
+    SmartBin *-- LidServo
+    ShadowManager --> AWSIoTManager : referencia
 ```
+
+`setup()` y `loop()` en `src/main.cpp` coordinan `SmartBin`; `networkTask()` crea y usa `WiFiManager`, `AWSIoTManager` y `ShadowManager`. Las colas FreeRTOS enlazan ambas partes; no son clases ni métodos adicionales del diagrama.
 
 Las Lambdas utilizan una estructura funcional/serverless, no clases del firmware. Por ello se documentan en un diagrama separado:
 
@@ -322,12 +338,15 @@ sequenceDiagram
     U->>A: Solicita abrir o cerrar
     A->>L: Intent + userId + slots
     L->>S: Update desired.command
-    S-->>E: delta
-    E->>M: Validar restricciones y ejecutar
-    M-->>E: Estado estimado de movimiento
-    E->>S: Update reported
-    L-->>A: Confirma recepción de solicitud
-    A-->>U: Respuesta
+    par Respuesta de la solicitud
+        L-->>A: Orden enviada al Shadow
+        A-->>U: Respuesta de solicitud enviada
+    and Procesamiento independiente del dispositivo
+        S-->>E: delta
+        E->>M: Validar restricciones y ejecutar
+        M-->>E: Estado estimado de movimiento
+        E->>S: Update reported posterior
+    end
 ```
 
 La confirmación de Alexa acredita que la solicitud fue procesada por el backend; no constituye por sí sola una confirmación física de que la tapa alcanzó la posición final.
@@ -347,8 +366,9 @@ sequenceDiagram
     L->>L: Valida, identifica Thing y fecha
     L->>D: PutItem / escritura
     D-->>L: Resultado
-    L-->>R: Resultado de ejecución
 ```
+
+La regla invoca la función para procesar el mensaje; el diagrama no supone una respuesta funcional síncrona hacia la regla ni una confirmación de almacenamiento al ESP32.
 
 ## 2.6 Lógica de control Edge / Nube
 
@@ -365,7 +385,7 @@ sequenceDiagram
 
 ### Nube
 
-La función `basurero_control_capacidad` aplica histéresis al bloqueo por llenado. Bloquea cuando el porcentaje alcanza o supera el umbral configurado y libera cuando desciende hasta el umbral menos 10 puntos porcentuales. Dentro de la banda intermedia conserva el estado anterior. Para un umbral de 90 %, los puntos de bloqueo y liberación son 90 % y 80 %.
+La función `basurero_control_capacidad` aplica histéresis al bloqueo por llenado. Bloquea cuando el porcentaje alcanza o supera el umbral configurado y libera cuando desciende hasta `max(0, umbral - 10)` puntos porcentuales. Dentro de la banda intermedia conserva el estado anterior. Para un umbral de 90 %, los puntos de bloqueo y liberación son 90 % y 80 %.
 
 La función de capacidad actualiza `desired.capacityLock` en el Shadow. El ESP32 recibe ese cambio y aplica la restricción local. La nube no sustituye la reacción inmediata de IR2.
 
@@ -403,7 +423,7 @@ flowchart TD
     I --> J["Operación normal"]
 ```
 
-**Estado de RF16:** pendiente de verificación. La documentación disponible no permite confirmar la versión de WiFiManager, el nombre del AP, el GPIO/mecanismo de reapertura ni la persistencia en el firmware final. No se presentan esos detalles como implementados. T21–T23 verifican el portal inicial, la persistencia/reapertura y el manejo de credenciales inválidas.
+**Estado de RF16: no implementado en el firmware revisado.** `src/WiFiManager.cpp` define una clase propia que conecta en modo estación con `CloudSecrets` y reintenta; `platformio.ini` no declara la librería de portal cautivo. El diagrama anterior es una propuesta: falta incorporar el portal, persistir sus credenciales y definir un mecanismo de reapertura sin reflasheo. El GPIO y dispositivo físico de reapertura aún no están decididos. T21–T23 deben verificarse después de implementar el flujo.
 
 ## 2.8 Especificación del Device Shadow
 
@@ -418,12 +438,12 @@ El Device Shadow separa el estado solicitado (`desired`) del estado informado po
 | `lidState` | String: `cerrada`, `abriendo`, `abierta`, `cerrando`, `no_disponible` | Estado estimado; no existe sensor de posición del servo |
 | `fillPercent` | Número 0–100 | Porcentaje estimado a partir del HC-SR04 |
 | `distanceCm` | Número | Última distancia válida |
-| `ir1Detected` / `ir2Detected` | Boolean | Estado de sensores |
+| `irFrontDetected` / `irObstacleDetected` | Boolean | Estado de sensores |
 | `command` | Comando de apertura/cierre | El conjunto exacto de valores debe coincidir con firmware y Lambda |
 
 **Criterio de coherencia entre capas:** el rango de `fillAlertThreshold` se establece en 1–100 para coincidir con el firmware descrito. La Lambda Alexa y la validación de slots deben aceptar el mismo rango. Hasta que el código y las pruebas de límites demuestren el cambio, la coherencia entre capas se considera pendiente.
 
-El firmware reporta el Shadow periódicamente cada 30 s en condiciones normales. Los eventos publicados en un topic separado no actualizan automáticamente el Shadow. Para demostrar una orden aplicada deben conservarse tres evidencias correlacionadas: modificación de `desired`, recepción/aplicación por el ESP32 y actualización de `reported`.
+El firmware programa `reported` cada 10 s en condiciones normales, según `CloudConfig::REPORTED_MS`; esto no garantiza la latencia de extremo a extremo. Los eventos publicados en otro topic no actualizan automáticamente el Shadow. Para demostrar una orden aplicada deben conservarse evidencias correlacionadas de `desired`, recepción y aplicación por el ESP32 y actualización de `reported`.
 
 ## 2.9 Reglas AWS IoT y funciones Lambda
 
@@ -437,7 +457,7 @@ La arquitectura documentada utiliza tres reglas AWS IoT y tres funciones Lambda:
 
 La función `basurero_alexa` es el backend de la skill Alexa; no es una cuarta regla IoT. Resuelve la identidad del usuario, consulta la tabla de vinculaciones y realiza operaciones sobre Device Shadow.
 
-Las reglas de telemetría y eventos comparten `basurero_almacenamiento`. La regla de capacidad invoca `basurero_control_capacidad`. Antes de la entrega, los SQL y acciones de las tres reglas deben coincidir con los recursos desplegados y mantenerse en el repositorio como exportaciones sanitizadas. La existencia de capturas de reglas no sustituye el log correlacionado de una invocación, que se verifica en T13.
+Las reglas de telemetría y eventos usan `SELECT *`, añaden `thingName`, `recordType` y `receivedAt` y comparten `basurero_almacenamiento`. La regla de capacidad selecciona Thing y llenado e invoca `basurero_control_capacidad`. Esta Lambda lee el umbral aplicado, calcula la histéresis y solicita `desired.capacityLock`; `ShadowManager::onMessage()` recibe `delta`, `applyDesired()` encola el ajuste y `loop()` lo aplica en `SmartBin`. El `reported` posterior informa el bloqueo aplicado, sujeto a conectividad y al intervalo programado. Los SQL, acciones y versiones desplegados deben contrastarse con AWS; las capturas no sustituyen una invocación correlacionada en T13.
 
 ## 2.10 Vinculación usuario ↔ Thing y diseño de Alexa
 
@@ -445,11 +465,11 @@ El backend `basurero_alexa` debe utilizar el `userId` recibido en `context.Syste
 
 El flujo de vinculación debe validar que el Thing exista en AWS IoT Core antes de guardar la asociación. En cada intent, el backend debe resolver nuevamente el Thing a partir del usuario autenticado; no debe depender de un `thingName` fijo compartido por todos los usuarios.
 
-El comportamiento esperado comprende vincular un Thing, validar su existencia, consultar el Thing asociado, orientar al usuario si no existe vínculo, cambiar o eliminar una asociación y denegar el acceso a Things asociados a otros usuarios.
+`pair_thing()` obtiene el slot `codigo`, consulta el mapeo configurado en `PAIRING_CODES_JSON`, verifica el Thing con `DescribeThing` y guarda la asociación. Una nueva vinculación reemplaza la anterior para ese usuario; también existe desvinculación. Los intents consultan llenado, tapa estimada, bloqueo, modo, umbral, retardo y sensores desde `reported`, o solicitan abrir, cerrar y modificar parámetros mediante `desired`. El código enruta por la asociación, pero las pruebas de aislamiento con dos cuentas reales siguen pendientes.
 
 **Estado de validación:** se documentó una asociación Alexa con el Thing físico `basurero-grupo3-01` y una identidad/Thing secundario simulado. Esto no equivale a dos cuentas Alexa reales ni a dos prototipos físicos. T17 permanece parcial hasta demostrar dos identidades reales y un usuario no vinculado.
 
-Las pruebas de consulta y comando se realizan en Alexa Developer Console, pestaña **Test**. La evidencia debe anonimizar el `userId` y mostrar la asociación resuelta, el Thing consultado y la respuesta del backend. No se incluye un nombre de skill o invocation name no confirmado por la consola.
+Las pruebas de consulta y comando se realizan en Alexa Developer Console, pestaña **Test**. La evidencia debe anonimizar el `userId` y mostrar la asociación resuelta, el Thing consultado y la respuesta del backend. El modelo versionado declara `basurero inteligente` como invocation name; su coincidencia con el modelo desplegado debe comprobarse.
 
 ## 2.11 Modelo de datos DynamoDB
 
@@ -475,12 +495,12 @@ Para documentar correctamente el modelo de datos, se especifican las claves, ín
 | Sort key (SK) | `timestampId` (String) |
 | Atributos de telemetría | Los atributos efectivamente escritos por `basurero_almacenamiento`; verificar en ítems exportados |
 | Atributos de eventos | Los atributos efectivamente escritos por `basurero_almacenamiento`, incluidos tipo/origen cuando estén presentes |
-| `messageId` / `seq` | No se considera demostrado que todos los registros históricos dispongan de un identificador único. Incorporarlo o confirmar su existencia para la prueba de integridad final |
+| `messageId` / `seq` | El firmware genera `messageId` persistente y una captura del dashboard muestra algunos registros con ID; la Lambda de almacenamiento versionada no lo copia explícitamente al elemento. Conciliar con AWS antes de medir integridad por ID. |
 | GSI / LSI | No se ha acreditado ningún índice secundario |
 | TTL | No se ha acreditado una configuración TTL |
 | Patrón de acceso principal | Consultar el historial por `thingName`; el filtrado por fechas debe utilizar la SK y su formato real |
 
-**Implicación para los reportes:** la tabla de historial tiene `thingName` como PK y `timestampId` como SK, por lo que el acceso por dispositivo y periodo debe realizarse mediante `Query` si el valor de `timestampId` conserva un orden cronológico lexicográfico. El formato exacto de `timestampId` debe verificarse en un ítem real. Si la implementación actual utiliza `Scan` o filtros posteriores, debe declararse y considerarse su coste y paginación; no afirmar que existe una consulta eficiente por fecha sin verificarla.
+**Acceso implementado:** `dashboard_basurero/dashboard.py::consultar_dynamodb()` usa `Query` paginada por `thingName` y rango de `timestampId`, con lectura consistente. El código versionado de almacenamiento forma la SK con fecha UTC, tipo y huella; el esquema y los ítems efectivos deben contrastarse con AWS. Esta clave no demuestra deduplicación completa por `messageId`.
 
 **Verificación pendiente:** exportar la definición de ambas tablas desde DynamoDB y contrastar PK, SK, tipo de atributo, índices y TTL con esta sección. Si no existen GSI/LSI o TTL, mantener explícitamente “No configurado” tras comprobarlo en consola.
 
@@ -488,33 +508,45 @@ Para documentar correctamente el modelo de datos, se especifican las claves, ín
 
 RF17 exige un dashboard funcional basado en datos reales de DynamoDB, con indicadores útiles y filtros por Thing y rango de fechas. RF18 exige documentar y automatizar el flujo desde DynamoDB hasta el reporte, además de declarar su frecuencia de actualización.
 
-Los indicadores que debe presentar el dashboard son:
+El dashboard implementado en `dashboard_basurero/dashboard.py` utiliza Streamlit, Boto3 y pandas. La función `consultar_dynamodb()` consulta `basurero_historial` mediante `Query` paginada por Thing y rango de fechas UTC; permite descargar como CSV los registros filtrados. La identidad AWS utilizada debe tener únicamente permisos de lectura; sus permisos efectivos requieren verificación.
+
+Los indicadores implementados son:
 
 | Indicador | Fuente | Decisión que apoya | Filtros |
 |---|---|---|---|
 | Último nivel de llenado | `fillPercent` y timestamp | Determinar si se debe vaciar el recipiente | Thing |
 | Tendencia de llenado | Serie temporal de `fillPercent` | Observar evolución del llenado | Thing + fechas |
 | Eventos por origen | Eventos con origen `edge`, `voz` o `nube` | Analizar el uso del sistema | Thing + fechas |
-| Aperturas y cierres | Eventos del actuador | Estimar frecuencia de uso | Thing + fechas |
-| Alertas de capacidad | Umbral y `capacityLock` | Priorizar el vaciado | Thing + fechas |
-| Calidad de datos | Identificadores e intervalos de registros | Detectar faltantes o interrupciones | Thing + fechas |
+| Historial y conteos | Telemetrías y eventos | Revisar registros y actividad | Thing + fechas |
+| Alertas indicativas | Último llenado; cortes fijos de 80 % y 90 % | Señalar niveles que conviene revisar | Thing + fechas |
 
-**Estado de implementación:** no se dispone en la evidencia revisada de una captura verificable de un dashboard final que demuestre filtros por Thing/fecha y datos reales. Por ello, RF17 permanece pendiente de verificación. No se atribuye una herramienta de visualización ni una conexión directa a DynamoDB que no estén demostradas.
+Las alertas no reflejan necesariamente el umbral configurado ni el `capacityLock` confirmado. Las aperturas y cierres pueden consultarse en el historial; no se atribuye al dashboard una métrica agregada específica ni un análisis completo de calidad de datos que el código no implementa.
 
 ### Flujo requerido por RF18
 
 ```mermaid
 flowchart LR
-    DB[("DynamoDB: basurero_historial")] --> READ["Extracción de solo lectura"]
-    READ --> TRANS["Validación y transformación"]
-    TRANS --> DATA["Dataset / consulta"]
-    DATA --> DASH["Dashboard / reporte"]
-    DASH --> USER["Usuario"]
+    DB[("DynamoDB: basurero_historial")] -->|"Query paginada por Thing y fecha"| SDK["Boto3"]
+    SDK --> CACHE["Caché Streamlit · TTL 60 s"]
+    CACHE --> DATA["Transformación pandas"]
+    DATA --> DASH["Dashboard Streamlit"]
+    DASH --> CSV["Descarga CSV filtrado"]
+    USER["Usuario"] -->|"Filtros / actualización manual"| DASH
 ```
 
-Para declarar RF18 cumplido, el repositorio debe incluir el mecanismo real de extracción, el código o configuración, el destino de los datos, el filtro por Thing y fechas y la frecuencia de actualización. La frecuencia debe mostrarse en el dashboard o quedar indicada junto con la fecha/hora de última actualización.
+La caché expira a los 60 s y el botón permite forzar una nueva consulta. La expiración por sí sola no garantiza refresco automático de pantalla ni un plazo máximo de aparición; la frescura debe medirse en T27. No se ha verificado aquí el permiso efectivo de solo lectura.
 
-**Estado actual:** el flujo está definido a nivel de arquitectura, pero no se ha aportado evidencia suficiente de automatización, frecuencia real ni medición de frescura. RF18 permanece pendiente de verificación.
+### Evidencias gráficas disponibles
+
+La primera captura presenta `basurero-grupo3-01`, filtros y 1.058 registros (356 telemetrías y 702 eventos) en el periodo mostrado. La segunda muestra el último nivel y eventos por origen; utiliza otro rango de fechas. La tercera muestra algunos `messageId` en telemetría y eventos. Las cifras de capturas con filtros diferentes no deben sumarse.
+
+![Dashboard: filtros e indicadores generales](../dashboard_basurero/evidencias/01_dashboard_general.png)
+
+![Dashboard: último nivel y eventos por origen](../dashboard_basurero/evidencias/02_eventos_por_origen.png)
+
+![Dashboard: historial con identificadores de mensajes](../dashboard_basurero/evidencias/03_historial_messageid.png)
+
+Estas imágenes respaldan una ejecución visual del dashboard; no prueban la procedencia física de cada dato, la latencia de actualización ni la integridad completa. RF17–RF18 requieren correlación con DynamoDB y el prototipo, comprobación de filtros, permisos y medición de frescura.
 
 ## 2.13 Seguridad y permisos
 
@@ -534,7 +566,7 @@ No publicar certificados privados, claves AWS, contraseñas WiFi, tokens ni arch
 
 ## 3.1 Firmware del objeto inteligente
 
-El punto de entrada `main.cpp` inicializa el sistema y coordina el control local con las tareas de comunicación descritas en el firmware. La implementación documentada separa el control local de la comunicación. La presencia y capacidad exactas de las colas deben comprobarse contra el commit final del firmware.
+`src/main.cpp` ejecuta el control local en `loop()` y crea `networkTask` en el núcleo 0. Las colas FreeRTOS tienen capacidad de una instantánea, ocho comandos y dieciséis eventos; la tarea de red espera 20 ms por iteración.
 
 `SmartBin.cpp` coordina sensores, servo, modos y prioridades. `LidServo.cpp` mueve la tapa gradualmente. `UltrasonicSensor.cpp` obtiene varias muestras, descarta lecturas inválidas y calcula la mediana. `WiFiManager.cpp`, `AWSIoTManager.cpp` y `ShadowManager.cpp` gestionan la conectividad, MQTT/TLS y sincronización.
 
@@ -548,9 +580,9 @@ El punto de entrada `main.cpp` inicializa el sistema y coordina el control local
 | `WiFiManager` | Configurar y mantener conectividad WiFi |
 | `AWSIoTManager` | Gestionar conexión MQTT/TLS, publicación y suscripción |
 | `ShadowManager` | Obtener Shadow, procesar `delta` y actualizar `reported` |
-| `Application` / `main` | Inicializar componentes y coordinar tareas |
+| `src/main.cpp`: `setup()`, `loop()` y `networkTask()` | Inicializar componentes y coordinar control local y tarea de red |
 
-### Parámetros documentados de la Práctica 4
+### Parámetros configurados en el firmware actual
 
 | Parámetro | Valor documentado | Observación |
 |---|---:|---|
@@ -562,7 +594,9 @@ El punto de entrada `main.cpp` inicializa el sistema y coordina el control local
 | HC-SR04 | 5 muestras | Mediana; mínimo 3 válidas |
 | Separación de muestras | 70 ms | Confirmar código final |
 | Timeout HC-SR04 | 25 ms | Confirmar código final |
-| Reporte periódico | 30 s | QoS 0 en firmware documentado |
+| Medición de llenado | 2 s | Intervalo configurado cuando la tapa está cerrada y el servo está disponible |
+| Telemetría | 10 s | Intervalo configurado; MQTT QoS 0 |
+| `reported` | 10 s | Intervalo configurado; depende de sincronización y conectividad |
 | Distancia de recipiente vacío | 30 cm | Valor de referencia provisional; requiere calibración física |
 | Distancia de recipiente lleno | 5 cm | Valor de referencia provisional; requiere calibración física |
 
@@ -580,9 +614,9 @@ Los límites 30 cm y 5 cm son valores provisionales de diseño y no deben presen
 
 ### Comunicación y limitaciones de operación
 
-La telemetría y el `reported` se programaron cada 30 s y los eventos se publican en un topic separado. El firmware documentado utiliza QoS 0 y una cola de eventos finita en RAM. Por ello, una interrupción prolongada puede ocasionar pérdida de eventos; no se debe afirmar entrega garantizada durante desconexiones.
+La telemetría y el `reported` están programados cada 10 s y los eventos se publican en un topic separado. Estos intervalos no garantizan la latencia entre el objeto y la nube. El firmware utiliza QoS 0 y una cola de eventos finita en RAM. Una interrupción prolongada puede ocasionar pérdida de eventos; no se debe afirmar entrega garantizada durante desconexiones.
 
-Se identificó que los parámetros recibidos desde la nube permanecían en RAM y podían volver a valores iniciales después de reiniciar el ESP32 sin conexión. La versión final debe indicar si esta limitación fue corregida mediante persistencia local o si continúa presente.
+Los ajustes de modo, umbral, retardo y bloqueo se mantienen en RAM en `SmartBin`; después de reiniciar sin conexión pueden volver a sus valores iniciales. NVS conserva por separado el último ID de comando y bloques de secuencia para `messageId`, no esos ajustes.
 
 ## 3.2 Implementación AWS
 
@@ -611,36 +645,28 @@ Adjuntar:
 
 ## 3.4 Implementación de WiFiManager (RF16)
 
-**Estado: pendiente de verificación.** En la evidencia disponible para esta versión no se ha confirmado el código final de WiFiManager, su versión, el mecanismo físico de reapertura del portal ni una prueba de persistencia después de reiniciar. Por tanto, no se declara RF16 implementado. Para cerrar este requisito deben incorporarse el código real, el mecanismo de reapertura documentado y las evidencias T21–T23.
+**Estado: no implementado.** La clase propia `WiFiManager` en `src/WiFiManager.cpp` conecta como estación con credenciales de `CloudSecrets`, reintenta y espera sincronización NTP para TLS. No implementa AP ni portal cautivo, y `platformio.ini` no incluye la librería correspondiente. RF16 requiere incorporar el portal, persistir las credenciales introducidas y documentar un mecanismo de reapertura sin reprogramar. El mecanismo físico y su GPIO están pendientes de diseño y validación. La persistencia de IDs en NVS no demuestra persistencia de credenciales introducidas en un portal.
 
 ## 3.5 Implementación de los reportes (RF17–RF18)
 
-**Estado: pendiente de verificación.** No se dispone de evidencia suficiente para identificar una herramienta de dashboard ya conectada a datos reales de DynamoDB. No se declara RF17 ni RF18 implementado. Para cerrar ambos requisitos se debe incorporar el script/configuración de extracción, permisos de solo lectura, transformación de datos, dashboard con filtros por Thing y rango de fechas, frecuencia de actualización y capturas trazables a registros reales.
+`dashboard_basurero/dashboard.py` implementa Streamlit, Boto3 y consultas `Query` paginadas a DynamoDB; la sección 2.12 describe filtros, indicadores, caché, exportación y capturas. La implementación y evidencia gráfica son parciales frente a RF17–RF18: falta correlacionar los registros con el prototipo, validar permisos y medir la frescura en T25–T27.
 
 ## 3.6 Estructura del repositorio
 
-El árbol siguiente es una estructura de referencia para organizar la entrega. Debe ajustarse a las rutas que efectivamente existan en el repositorio; no se debe crear una referencia a un archivo inexistente.
+Estructura principal presente en el repositorio:
 
 ```text
 .
-├── platformio.ini
-├── src/
-├── include/
-│   └── CloudSecrets.example.h
+├── Proyecto_final.md y platformio.ini
+├── src/ e include/                    Firmware
+├── dashboard_basurero/
+│   ├── dashboard.py y README.md
+│   └── evidencias/                    Capturas del dashboard
 ├── docs/
-│   ├── diagrams/
-│   ├── aws/
-│   ├── evidence/
-│   └── informe-proyecto-final.md
-├── alexa/
-├── reports/
-│   ├── scripts/
-│   ├── queries/
-│   └── dashboard/
-└── tests/
-    ├── test-plan.md
-    ├── results/
-    └── evidence/
+│   ├── informe.md
+│   └── aws/                           Lambdas, SQL, modelos y evidencias
+├── test/                              Plan y evidencias de pruebas
+└── CONFIGURACION_AWS_ALEXA_BASURERO_INTELIGENTE_P4.md
 ```
 
 ## 3.7 Cambios y acciones respecto a la Práctica 4
@@ -648,8 +674,8 @@ El árbol siguiente es una estructura de referencia para organizar la entrega. D
 | Cambio / acción | Motivo | Evidencia disponible o requerida | Requisito |
 |---|---|---|---|
 | Portal WiFiManager | Configurar redes nuevas sin reflashear | Código y evidencias T21–T23; pendientes | RF16 |
-| Reportes con datos reales | Pasar de mockups a indicadores útiles | Dashboard y capturas trazables; pendientes | RF17 |
-| Flujo de actualización | Documentar DynamoDB → reportes | Código/proceso y mediciones T27; pendientes | RF18 |
+| Reportes con datos reales | Pasar de mockups a indicadores útiles | Dashboard y capturas disponibles; correlación con prototipo y T25–T26 pendientes | RF17 |
+| Flujo de actualización | Documentar DynamoDB → reportes | Código de consulta disponible; permisos y mediciones T27 pendientes | RF18 |
 | Modelo DynamoDB explícito | Documentar estructura y patrones de acceso | PK/SK documentadas; export de tablas requerido para confirmar índices y TTL | RF19 |
 | Pruebas físicas y evidencias en GitHub | Separar resultados físicos y simulados | Evidencias T01/T02 disponibles; ampliar el resto | RF19 |
 | Diagrama de módulos Lambda | Aclarar responsabilidades serverless | Diagrama §2.4 y nombres de funciones | RF19 |
@@ -679,7 +705,7 @@ Criterios de registro:
 | T01 | Detección de proximidad (IR1) | Acercar la mano al IR1 y repetir 10 veces. | Detecta la presencia y abre la tapa correctamente en modo AUTO (10/10 intentos). | **APROBADA según confirmación del equipo:** el registro serie muestra 11 secuencias de detección y apertura/cierre estimados; el archivo disponible no presenta un conteo separado que permita reconstruir formalmente los 10/10 intentos. [Evidencia y video](https://github.com/Lucas-RodriguezAncieta/ProyectoFinal_IoT_BasureroInteligente/blob/main/test/evidencias/T01-monitor-serie.md). |
 | T02 | Detección continua | Mantener la mano frente al IR1 durante varios segundos. | No genera aperturas repetitivas ni activaciones inesperadas. | **APROBADA:** el equipo observó una apertura sin reaperturas durante 16 s. [Registro serie](https://github.com/Lucas-RodriguezAncieta/ProyectoFinal_IoT_BasureroInteligente/blob/main/test/evidencias/T02-monitor-serie.md); fotografías y video informados por el equipo. |
 | T03 | Modo MANUAL | Activar MANUAL, acercar la mano al IR1 y probar comandos manuales. | IR1 no activa la apertura automática; los comandos manuales funcionan. | **PARCIAL:** demostración de modos documentada; falta registrar el procedimiento completo y evidencia. |
-| T04 | Cierre temporizado | Abrir la tapa y medir el tiempo de cierre en 5 intentos. | Respeta el tiempo mínimo configurado antes de cerrar. | PENDIENTE |
+| T04 | Cierre temporizado | Abrir la tapa y medir el tiempo de cierre en al menos 10 intentos. | Respeta el tiempo mínimo configurado antes de cerrar; registrar media y máximo. | PENDIENTE |
 | T05 | Protección IR2 antes del cierre | Activar IR2 antes de que comience el cierre. | Impide el cierre mientras detecta un obstáculo. | PENDIENTE |
 | T06 | Obstáculo durante el cierre | Activar IR2 mientras la tapa se está cerrando. | Detiene el cierre y reacciona según la lógica de seguridad. | PENDIENTE |
 | T07 | Estabilidad mecánica | Realizar 20 ciclos de apertura y cierre. | Sin atascos, reinicios ni calentamiento anormal. | PENDIENTE |
@@ -700,16 +726,16 @@ Criterios de registro:
 | T22 | Persistencia y reapertura del portal Wi-Fi | Guardar credenciales, reiniciar el ESP32 y comprobar la conexión automática. Después, ejecutar el mecanismo documentado para volver a abrir el portal. | Las credenciales persisten tras reiniciar y el portal puede abrirse nuevamente sin reflashear. | PENDIENTE |
 | T23 | Credenciales Wi-Fi inválidas | Introducir una contraseña incorrecta o seleccionar una red no disponible desde el portal. | El dispositivo informa el fallo y permite volver a configurar la conexión sin quedar bloqueado. | PENDIENTE |
 | T24 | Estabilidad continua | Mantener el ESP32 funcionando durante al menos 30 minutos, registrando conexiones, lecturas y posibles reinicios. | El sistema funciona durante 30 minutos sin bloqueos ni reinicios inesperados. | PENDIENTE |
-| T25 | Dashboard: filtros por Thing y fechas | Abrir el dashboard y filtrar los registros por dispositivo y diferentes rangos de fechas. | Muestra únicamente los registros correspondientes al Thing y periodo seleccionados. | PENDIENTE |
+| T25 | Dashboard: filtros por Thing y fechas | Abrir el dashboard y filtrar los registros por dispositivo y diferentes rangos de fechas. | Muestra únicamente los registros correspondientes al Thing y periodo seleccionados. | PARCIAL: capturas disponibles; falta comparar sistemáticamente filtros y registros. |
 | T26 | Dashboard: datos reales | Comparar los indicadores y registros del dashboard con los datos almacenados en DynamoDB. | El dashboard presenta información real y coincidente con DynamoDB, sin utilizar datos ficticios como resultados finales. | PENDIENTE |
-| T27 | Actualización del dashboard | Insertar un nuevo registro en DynamoDB y medir cuánto tarda en aparecer en el dashboard. Repetir 5 veces. | Los datos se actualizan según la frecuencia establecida y se registra el tiempo real de actualización. | PENDIENTE |
+| T27 | Actualización del dashboard | Insertar un nuevo registro en DynamoDB y medir cuánto tarda en aparecer en el dashboard. Repetir al menos 10 veces. | Los datos se actualizan según la frecuencia establecida y se registra el tiempo real de actualización. | PENDIENTE |
 | T28 | Seguridad y permisos AWS | Revisar las políticas IoT, roles IAM y permisos de Lambda y DynamoDB. Intentar realizar una operación no autorizada con una identidad de prueba. | Los servicios cuentan con permisos mínimos necesarios y las operaciones no autorizadas son rechazadas. | PENDIENTE |
 | T29 | Coste operativo de AWS | Documentar los servicios utilizados, región, volumen de mensajes, almacenamiento y consultas. Comparar la estimación con la facturación disponible. | Se obtiene una estimación mensual reproducible y se identifican los posibles costes adicionales. | **PARCIAL:** proyección preliminar de ≈0,55 USD/mes; faltan fuentes de tarifas y contraste con la cuenta. |
 | T30 | Revisión final de coherencia y evidencias | Comprobar la correspondencia entre informe, firmware, arquitectura, configuración AWS, pruebas y archivos de evidencia. | Las diferencias quedan corregidas o identificadas como pendientes de verificación. | PENDIENTE |
 
 ## 4.3 Registro de métricas
 
-Los requisitos no funcionales requieren registrar una operación continua de al menos 30 minutos sin reinicios ni bloqueos y medir los intervalos de `reported` en el Shadow. El firmware programa el reporte periódico cada 30 s en condiciones normales. Los eventos publicados en otro topic no demuestran una actualización inmediata del Shadow.
+Los requisitos no funcionales requieren registrar una operación continua de al menos 30 minutos sin reinicios ni bloqueos y medir los intervalos de `reported` en el Shadow. El firmware programa el reporte periódico cada 10 s en condiciones normales; esto no garantiza la latencia. Los eventos publicados en otro topic no demuestran una actualización inmediata del Shadow.
 
 | Métrica | Objetivo | Resultado obtenido |
 |---|---|---|
@@ -732,6 +758,10 @@ Los requisitos no funcionales requieren registrar una operación continua de al 
 | Coste mensual de AWS | Estimación documentada | Proyección preliminar ≈0,55 USD/mes; no es factura y falta contraste con la cuenta |
 
 ## 4.4 Resultados y evidencias registradas
+
+### Evidencias físicas y observaciones preliminares
+
+Los registros [T01](../test/evidencias/T01-monitor-serie.md) y [T02](../test/evidencias/T02-monitor-serie.md) documentan actividad del prototipo y las limitaciones indicadas en la matriz. El equipo refiere observaciones físicas recientes de 3 a 6 s; no se dispone aquí de una serie trazable que precise cada intervalo, sus condiciones, media y máximo. Se consideran preliminares, sin asociarlas a una latencia específica ni usarlas para declarar cumplimiento.
 
 ### T16 — Integridad y latencia en la nube simulada
 
@@ -760,6 +790,10 @@ Evidencias: [datos de la ejecución](https://github.com/Lucas-RodriguezAncieta/P
 Evidencia: [resultados individuales de latencia](https://github.com/Lucas-RodriguezAncieta/ProyectoFinal_IoT_BasureroInteligente/blob/main/docs/aws/evidencias/mediciones/resultado_latencia_10.json).
 
 Las dos muestras son ejecuciones independientes. Demuestran los resultados observados en la nube simulada; no prueban el recorrido físico ESP32 → AWS IoT Core → Lambda → DynamoDB. El firmware del prototipo publica habitualmente con QoS 0, mientras que esta prueba simulada utilizó QoS 1.
+
+### Evidencia gráfica del dashboard
+
+Las tres capturas enlazadas en §2.12 muestran una ejecución visual, filtros y algunos identificadores. No constituyen por sí solas una prueba física, una medición de latencia ni una auditoría de integridad de extremo a extremo.
 
 ### Eventos por origen
 
@@ -809,7 +843,7 @@ Para cada requisito temporal se debe guardar el valor de cada repetición y calc
 | T17 | Segunda identidad/Thing simulado | No demuestra aislamiento entre dos cuentas reales | Probar dos usuarios reales y un usuario no vinculado | Pendiente |
 | T20 | Histéresis probada con Thing simulado | No demuestra aplicación física del bloqueo | Ejecutar ciclo completo en ESP32 físico | Pendiente |
 | RF16 | Sin evidencia final de portal WiFiManager | No permite confirmar configuración persistente | Implementar y ejecutar T21–T23 | Pendiente |
-| RF17–RF18 | Sin dashboard final demostrado con datos reales | No permite confirmar filtros ni actualización | Implementar flujo y ejecutar T25–T27 | Pendiente |
+| RF17–RF18 | Dashboard y capturas disponibles, sin correlación completa con prototipo ni medición de frescura | No permite confirmar exactitud ni actualización máxima | Correlacionar registros, revisar permisos y ejecutar T25–T27 | Parcial |
 | RNF estabilidad | No existe registro de 30 minutos continuos | No permite declarar estabilidad | Ejecutar T24 | Pendiente |
 | RNF seguridad | IAM/IoT policies no tienen revisión final adjunta | No permite declarar mínimo privilegio | Ejecutar T28 y versionar políticas sanitizadas | Pendiente |
 
@@ -829,7 +863,7 @@ Para cada requisito temporal se debe guardar el valor de cada repetición y calc
 | Integridad y latencia | 100/100 mensajes y 10/10 mensajes encontrados en pruebas cloud simuladas | No equivale a validación extremo a extremo del ESP32 físico |
 | Histéresis | Secuencia 95/85/80 documentada con Thing simulado | Falta ciclo físico |
 | WiFiManager | Requisito incorporado al Proyecto Final | RF16 y T21–T23 pendientes |
-| Dashboard | Indicadores y filtros definidos como diseño | RF17–RF18 y T25–T27 pendientes de evidencia de implementación |
+| Dashboard | Streamlit y Boto3 implementados; existen capturas de filtros, indicadores e historial | RF17–RF18 y T25–T27 requieren correlación, permisos y medición de frescura |
 
 ## 5.2 Análisis Edge / Nube
 
@@ -852,9 +886,9 @@ Estos datos no deben combinarse como si procedieran de una misma ejecución. Tam
 
 ## 5.4 Indicadores del dashboard
 
-Los indicadores propuestos para RF17 son: último nivel de llenado, tendencia por periodo, eventos por origen, aperturas/cierres, alertas de capacidad y calidad de datos. Deben filtrarse por Thing y rango de fechas.
+Los indicadores implementados incluyen último nivel, tendencia, conteos, eventos por origen y alertas indicativas. El historial muestra eventos de apertura/cierre cuando existen; no se ha implementado un indicador agregado específico de calidad de datos.
 
-**Resultado actual:** no se incluye una cifra de dashboard porque no se ha aportado evidencia verificable de su implementación con datos reales. Los resultados de RF17/RF18 se mantienen pendientes hasta adjuntar capturas, registros de origen y prueba de filtros.
+**Resultado gráfico:** una captura muestra 1.058 registros, de los cuales 356 son telemetrías y 702 eventos, para el Thing y periodo indicados en la imagen. Este dato describe la vista capturada; aún debe correlacionarse con los registros de origen y el prototipo. RF17–RF18 requieren validación adicional.
 
 ## 5.5 Estimación de coste
 
@@ -862,7 +896,15 @@ La Práctica 4 manejó una proyección preliminar de aproximadamente **0,55 USD/
 
 Para cerrar RNF18 se debe recalcular con región `us-east-2` (si sigue siendo la región desplegada), número de mensajes, conexiones, invocaciones Lambda, lecturas/escrituras DynamoDB, almacenamiento, retención, frecuencia de actualización del dashboard y herramienta de reportes. El cálculo debe guardar las tarifas y fecha de consulta. Mientras no exista ese desglose, el costo final se considera **pendiente de verificación**.
 
-# 6. Conclusiones
+# 6. Atención de observaciones de la Práctica 4 (RF19)
+
+El plan `test/Pruebas.md` identifica T30 como revisión de observaciones de MGR, pero no contiene el listado original de observaciones individuales del docente. La sección 3.7 registra acciones del equipo; no demuestra que cada una corresponda a una observación concreta.
+
+| Observación original | Acción o justificación | Evidencia | Estado |
+|---|---|---|---|
+| Listado individual de la revisión de Práctica 4 | Recuperar el listado original y registrar cada observación con su acción o justificación | T30 en `test/Pruebas.md`; fuente original aún no disponible | Pendiente |
+
+# 7. Conclusiones
 
 1. El diseño del basurero inteligente separa correctamente las funciones inmediatas del Edge de los servicios que requieren coordinación y almacenamiento en la nube. IR1, IR2, el temporizador y el servo se controlan localmente; AWS gestiona Shadow, Alexa, reglas, procesamiento e histórico.
 
@@ -874,15 +916,15 @@ Para cerrar RNF18 se debe recalcular con región `us-east-2` (si sigue siendo la
 
 5. El porcentaje de llenado y el estado de la tapa deben interpretarse como estimaciones. La calibración del HC-SR04, la realimentación física del servo, la respuesta Edge, la reconexión y el comportamiento ante pérdida de red requieren mediciones controladas para declarar su cumplimiento.
 
-6. El Proyecto Final incorpora como requisitos WiFiManager, reportes con datos reales y documentación del flujo de datos. En el corte de este informe, RF16–RF18 permanecen pendientes de evidencia suficiente; RF19 cuenta con una matriz de acciones, pero su cierre también depende de adjuntar las evidencias indicadas.
+6. El portal RF16 sigue sin implementar. Para RF17–RF18 existen código y capturas del dashboard; faltan correlación con datos físicos, permisos y medición de frescura. RF19 requiere recuperar las observaciones originales y trazar su atención.
 
 7. El resultado final debe evaluarse con evidencia del prototipo físico, configuración AWS y reportes reales. Las simulaciones son útiles para probar servicios cloud, pero no reemplazan la validación del sistema completo.
 
-# 7. Recomendaciones
+# 8. Recomendaciones
 
 1. Completar la calibración del HC-SR04 con distancias de referencia en vacío, nivel intermedio y lleno; registrar diez lecturas por nivel, calcular el error en puntos porcentuales y ajustar los límites de conversión.
 
-2. Repetir la prueba de integridad y latencia desde el ESP32 físico, incorporando `messageId` o `seq` en cada publicación. Comparar los IDs publicados con los almacenados y reportar faltantes y duplicados.
+2. Conciliar la Lambda desplegada con el código versionado, que aún no copia explícitamente `messageId`; después repetir la prueba desde el ESP32 físico y cruzar los IDs publicados y almacenados, incluyendo faltantes y duplicados.
 
 3. Medir por separado el tiempo IR1 → movimiento físico, el tiempo de actualización de capacidad en nube y el tiempo DynamoDB → dashboard. Realizar al menos diez repeticiones e informar media y máximo.
 
@@ -902,9 +944,27 @@ Para cerrar RNF18 se debe recalcular con región `us-east-2` (si sigue siendo la
 
 ---
 
-# 8. Anexos y Evidencias
+# 9. Anexos y Evidencias
 
 ## 9.1 Registro de evidencias
+
+### Evidencias existentes en el repositorio
+
+Las rutas siguientes son relativas a este informe. Su presencia no demuestra por sí sola todas las pruebas pendientes; el alcance de cada evidencia se describe en la sección 4.
+
+| Evidencia | Archivos existentes | Alcance |
+|---|---|---|
+| Registros del prototipo | [T01: monitor serie](../test/evidencias/T01-monitor-serie.md) y [T02: monitor serie](../test/evidencias/T02-monitor-serie.md) | Detección y apertura observadas, con las limitaciones de la matriz |
+| Montaje anterior | [Fotografía del circuito](CircuitoReal.jpeg) y [diagrama de conexiones](<Diagramado%20de%20Conexiones%20del%20Basurero%20Inteligente.jpg>) | Antecedentes; no acreditan el montaje final de LED ni el divisor físico |
+| IoT Core y Shadow | [Things](aws/evidencias/iot-core/01-things.png), [reglas](aws/evidencias/iot-core/02-reglas-iot.png) y [Shadow](aws/evidencias/iot-core/03-device-shadow.png) | Capturas históricas; verificar configuración actual en AWS |
+| Lambda y DynamoDB | [Funciones Lambda](aws/evidencias/lambda/01-funciones-lambda.png), [disparadores de almacenamiento](aws/evidencias/lambda/02-disparadores-almacenamiento.png), [tablas](aws/evidencias/dynamodb/01-tablas.png) e [historial](aws/evidencias/dynamodb/02-historial.png) | Recursos y registros observados, sin correlación completa extremo a extremo |
+| Alexa y Multi-Thing | [Prueba de voz](aws/evidencias/alexa/02-prueba-voz.png), [vinculaciones](aws/evidencias/multithing/01-vinculaciones.png) y [Shadow del Thing simulado](aws/evidencias/multithing/03-shadow-thing02.png) | Evidencia parcial; no demuestra dos cuentas reales ni dos dispositivos físicos |
+| Integridad y latencia simuladas | [Muestra de integridad](aws/evidencias/mediciones/prueba_integridad_100.json), [resultado de integridad](aws/evidencias/mediciones/resultado_integridad_100.json) y [resultado de latencia](aws/evidencias/mediciones/resultado_latencia_10.json) | Ejecuciones independientes con Thing simulado y QoS 1 |
+| Dashboard | [Vista general](../dashboard_basurero/evidencias/01_dashboard_general.png), [eventos por origen](../dashboard_basurero/evidencias/02_eventos_por_origen.png) e [historial con identificadores](../dashboard_basurero/evidencias/03_historial_messageid.png) | Capturas de una ejecución; no prueban procedencia física ni integridad completa |
+
+### Carpetas propuestas para evidencias pendientes
+
+Las siguientes rutas son destinos sugeridos y no se presentan como carpetas o evidencias ya existentes.
 
 | ID | Evidencia requerida | Contenido | Ruta recomendada |
 |---|---|---|---|
@@ -922,3 +982,27 @@ Para cerrar RNF18 se debe recalcular con región `us-east-2` (si sigue siendo la
 | E12 | Seguridad | Policies/roles IAM efectivos sanitizados | `docs/evidence/security/` |
 
 Los archivos deben abrirse desde el repositorio antes de entregar. No basta con mencionar una carpeta de Drive ni con afirmar que existe un video.
+
+# 10. Registro de modificaciones del informe
+
+Las siguientes son actualizaciones documentales de esta intervención; no se atribuyen a compañeros ni a commits anteriores.
+
+| Fecha | Sección | Modificación realizada | Justificación |
+|---|---|---|---|
+| 2026-12-09 | Resumen y §1 | Actualización del alcance, componentes y estado RF16–RF19 | Distinguir implementación, evidencia y pendientes |
+| 2026-12-09 | §§2.1–2.4 | Actualización de bloques, arquitectura, conexiones y clases Mermaid | Reflejar FreeRTOS, LED y métodos reales |
+| 2026-12-09 | §§2.7–2.12 | Precisión de portal propuesto, Shadow, Rules, Alexa, datos y dashboard | Alinear el informe con el código y señalar límites de AWS |
+| 2026-12-09 | §§3–5 | Actualización de intervalos, implementación, pruebas y resultados | Distinguir configuración de mediciones y evidencia física de simulada |
+| 2026-12-09 | §§6–9 | Incorporación de RF19 y corrección de numeración | Preservar trazabilidad y consistencia de la estructura |
+| 2026-12-09 | §2.12 | Inclusión de tres capturas existentes del dashboard | Documentar evidencia gráfica con rutas relativas |
+| 2026-12-09 | RF3, RF17, §§2.5–2.6, 3.1 y 9.1 | Corrección de secuencias, estado de validación, funciones, histéresis y referencias de evidencias | Resolver observaciones de la revisión de calidad sin atribuir pruebas no realizadas |
+
+**Diagramas actualizados:** bloques, arquitectura Edge–Cloud, clases y flujo de datos del dashboard. El diagrama de arranque del portal se conserva como propuesta claramente identificada; el diagrama de divisor de tensión se conserva.
+
+**Diagramas nuevos:** no se agregó un diagrama independiente; se amplió el flujo existente de reportes con los componentes reales.
+
+**Evidencias incorporadas:** tres capturas de `dashboard_basurero/evidencias/`, conservando las evidencias anteriores físicas y simuladas.
+
+**Inconsistencias corregidas:** intervalos actuales de medición, telemetría y `reported`; existencia del dashboard; métodos de clases; estado del portal; y nombres de sensores reportados en Shadow. La discrepancia entre `messageId` visible y la Lambda versionada queda documentada, no resuelta por esta edición.
+
+**Pendientes:** implementación y prueba de RF16; conciliación con AWS y prueba de integridad por ID; verificación de resistencias y montaje de LED; validación física y de frescura del dashboard; dos cuentas Alexa reales; y recuperación de las observaciones originales para RF19.
