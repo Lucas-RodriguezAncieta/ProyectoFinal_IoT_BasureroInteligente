@@ -256,7 +256,7 @@ La política permite únicamente:
 
 En AWS, el recurso corresponde al ARN de la tabla `basurero_historial` de la región `us-east-2`.
 
-No se conceden mediante esta política permisos para insertar, modificar o eliminar elementos.
+No se conceden mediante esta política permisos para insertar, modificar o eliminar elementos (verificado mediante prueba directa de `dynamodb:PutItem` con perfil `basurero-dashboard-readonly`, rechazada con `AccessDeniedException`).
 
 La aplicación utiliza credenciales temporales obtenidas mediante un perfil de AWS CLI que asume el rol restringido.
 
@@ -350,6 +350,7 @@ Las evidencias se almacenan en `dashboard_basurero/evidencias/`.
 | `01_dashboard_general.png` | Indicadores y evolución del llenado con filtros aplicados |
 | `02_eventos_por_origen.png` | Última medición, estado de capacidad y clasificación de eventos |
 | `03_historial_messageid.png` | Historial del dispositivo físico con identificadores `messageId` |
+| `04_actualizacion_aws.png` | Actualización manual bajo demanda desde DynamoDB con perfil de solo lectura |
 
 Las capturas corresponden a distintas consultas y rangos temporales. Los valores observados pueden variar con la llegada de nuevas mediciones.
 

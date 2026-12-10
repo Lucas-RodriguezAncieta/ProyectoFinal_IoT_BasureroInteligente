@@ -98,10 +98,13 @@ Las consultas leen `reported`, no modifican los sensores.
 
 ## Validaciones de la Lambda
 
-Según el código revisado:
-- Modo: `AUTOMATICO` o `MANUAL`.
-- Umbral: enteros entre 11 y 100.
-- Retardo: enteros entre 1 y 3600 segundos.
+Validaciones implementadas y desplegadas en `basurero_alexa` (`us-east-2`, despliegue verificado el `2026-12-10`, `CodeSha256: m7Tmdja6lyCSEXh0tXz4WrQoOYoxX6Cl+4ehgJm9ftA=`):
+- **Modo:** `AUTOMATICO` o `MANUAL`.
+- **Umbral (`fillAlertThreshold`):** enteros entre `1` y `100` (unificado tanto en `CambiarUmbralIntent` como en `ConsultarUmbralIntent` para coincidir con el rango `1–100` del firmware y de `basurero_control_capacidad`).
+- **Retardo (`autoCloseSeconds`):** enteros entre `1` y `3600` segundos.
+
+### Aislamiento por usuario (`userId`)
+Cada solicitud entrante extrae `session.user.userId` de Alexa y consulta `basurero_usuarios` mediante `GetItem`. Si el `userId` no posee una vinculación activa o intenta operar un dispositivo no asignado, la Lambda rechaza la operación sin consultar ni modificar ningún Device Shadow.
 
 ## Corrección de ConsultarBloqueoIntent
 
