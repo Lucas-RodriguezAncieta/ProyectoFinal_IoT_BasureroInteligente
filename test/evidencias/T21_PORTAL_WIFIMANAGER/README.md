@@ -8,6 +8,4 @@ Se verificó el funcionamiento del portal de configuración WiFiManager del ESP3
 
 ## Evidencia
 
-![Evidencia T21](T21.jpg)
-
 [▶ Ver video de la prueba T21](T21.mp4)
