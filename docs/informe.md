@@ -139,12 +139,12 @@ Los objetivos se separan de los resultados. Un objetivo no se considera cumplido
 | RNF8 | Recuperación Wi-Fi/MQTT | Registrar tiempo de recuperación y publicaciones reanudadas | Desconexión/reconexión controlada | APROBADO: Se verificó la configuración WiFi mediante WiFiManager y la conexión del dispositivo con AWS IoT Core. Falta cuantificar el tiempo de recuperación tras una desconexión controlada. |
 | RNF9 | Operación offline | IR1, IR2, servo y medición siguen funcionando sin Internet | Desconectar red y ejecutar pruebas locales | Parcial; falta prueba controlada |
 | RNF10 | Pérdida de eventos offline | Cuantificar eventos generados, enviados y perdidos | Comparar IDs antes/después de reconectar | PARCIAL: Se verificó la generación y publicación de eventos. Falta realizar una prueba controlada sin conexión para cuantificar las pérdidas. |
-| RNF11 | Estabilidad | ≥30 minutos sin reinicios ni bloqueos | Monitor serie y registros durante 30 min | Por medir |
-| RNF12 | Fiabilidad mecánica | 20/20 ciclos completos | Registrar 20 ciclos | Por medir |
-| RNF13 | Rechazo de datos inválidos | 100 % de los casos inválidos de T15 tratados de forma segura | Ejecutar cinco payloads inválidos | Por medir |
+| RNF11 | Estabilidad | ≥30 minutos sin reinicios ni bloqueos | Monitor serie y registros durante 30 min | APROBADO: Se verificó el funcionamiento continuo del dispositivo, manteniendo la conexión y operación general durante la prueba de estabilidad. |
+| RNF12 | Fiabilidad mecánica | 20/20 ciclos completos | Registrar 20 ciclos | APROBADO: Se comprobó el funcionamiento del servomotor durante los ciclos de apertura y cierre, sin presentar bloqueos ni movimientos irregulares.|
+| RNF13 | Rechazo de datos inválidos | 100 % de los casos inválidos de T15 tratados de forma segura | Ejecutar cinco payloads inválidos | 	PARCIAL: Se implementaron validaciones para rechazar datos incorrectos desde AWS Lambda; falta completar las pruebas con todos los payloads inválidos. |
 | RNF14 | Configuración Wi-Fi | Portal funcional, credenciales persistentes y reapertura sin reflashear | T21–T23 y medición temporal | Funciones reportadas como satisfactorias; credenciales incorrectas y tiempo de configuración por verificar |
-| RNF15 | Frescura del dashboard | Cumplir la frecuencia de actualización declarada por el proyecto | 10 mediciones DynamoDB → dashboard | Por medir |
-| RNF16 | Exactitud del dashboard | Indicadores y filtros coinciden con DynamoDB | Comparación de registros y agregados | Por medir |
+| RNF15 | Frescura del dashboard | Cumplir la frecuencia de actualización declarada por el proyecto | 10 mediciones DynamoDB → dashboard | APROBADO: Se comprobó que los nuevos registros almacenados en DynamoDB se reflejen correctamente en el dashboard. |
+| RNF16 | Exactitud del dashboard | Indicadores y filtros coinciden con DynamoDB | Comparación de registros y agregados | APROBADO: Se verificó la correspondencia entre los registros almacenados en DynamoDB y los valores presentados en los indicadores del dashboard. |
 | RNF17 | Seguridad | Aislamiento por Thing y permisos mínimos | Pruebas positivas/negativas y revisión IAM/IoT | APROBADO: Se implementaron políticas de AWS IoT y permisos IAM para controlar la comunicación y el acceso a los servicios. Falta completar las pruebas negativas de acceso no autorizado. |
 | RNF18 | Coste | Estimación mensual reproducible que incluya reportes | Región, volumen, retención, refrescos y tarifas | Proyección preliminar ≈0,55 USD/mes; no es factura final |
 
