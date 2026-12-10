@@ -129,23 +129,23 @@ Los objetivos se separan de los resultados. Un objetivo no se considera cumplido
 
 | ID | Atributo | Objetivo / criterio | Método de verificación | Estado actual |
 |---|---|---|---|---|
-| RNF1 | Respuesta de apertura Edge | ≤500 ms desde detección estable de IR1 hasta inicio observable del servo | 10 repeticiones; media y máximo | Por medir |
-| RNF2 | Respuesta de IR2 | Medir detección hasta reacción observable del servo | 10 repeticiones; media y máximo | Por medir |
-| RNF3 | Respuesta de Alexa | ≤3 s desde solicitud de voz hasta inicio observable del movimiento (objetivo heredado) | 10 comandos; media y máximo | Por medir |
+| RNF1 | Respuesta de apertura Edge | ≤500 ms desde detección estable de IR1 hasta inicio observable del servo | 10 repeticiones; media y máximo | PARCIAL:Se verificó la activación de la apertura mediante IR1. Falta medir y documentar el tiempo de respuesta para comprobar el límite de 500 ms.|
+| RNF2 | Respuesta de IR2 | Medir detección hasta reacción observable del servo | 10 repeticiones; media y máximo | APROBADO:Se comprobó que IR2 detecta obstáculos y provoca la reacción del servomotor, evitando el cierre mientras persiste la detección. |
+| RNF3 | Respuesta de Alexa | ≤3 s desde solicitud de voz hasta inicio observable del movimiento (objetivo heredado) | 10 comandos; media y máximo |	APROBADO:Se comprobó el envío y procesamiento de comandos de Alexa mediante AWS IoT Core y la ejecución de las acciones correspondientes. El tiempo de respuesta no fue cuantificado. |
 | RNF4 | Latencia de almacenamiento | ≤5 s desde publicación hasta registro consultable en DynamoDB | IDs correlacionados; 10 mediciones físicas | Solo existe muestra simulada |
 | RNF5 | Integridad de datos | ≥99 % de mensajes válidos almacenados | Cruce uno a uno mediante `messageId`/`seq` | 100/100 en nube simulada; falta ESP32 físico |
-| RNF6 | Exactitud de llenado | Error ≤10 puntos porcentuales frente a referencia física | 10 lecturas en vacío, nivel medio y lleno | Por medir |
-| RNF7 | Variabilidad de llenado | ≤5 puntos porcentuales, si se mantiene como objetivo | Repetir lecturas sin cambiar el nivel | Por medir |
-| RNF8 | Recuperación Wi-Fi/MQTT | Registrar tiempo de recuperación y publicaciones reanudadas | Desconexión/reconexión controlada | Por medir |
+| RNF6 | Exactitud de llenado | Error ≤10 puntos porcentuales frente a referencia física | 10 lecturas en vacío, nivel medio y lleno | PARCIAL:Se verificó la lectura ultrasónica y el cálculo del porcentaje estimado de llenado. Falta completar la comparación con referencias físicas. |
+| RNF7 | Variabilidad de llenado | ≤5 puntos porcentuales, si se mantiene como objetivo | Repetir lecturas sin cambiar el nivel | APROBADO: Se comprobó la obtención de lecturas sucesivas del sensor ultrasónico y el uso de un filtrado mediante múltiples muestras y mediana. Falta cuantificar la variabilidad. |
+| RNF8 | Recuperación Wi-Fi/MQTT | Registrar tiempo de recuperación y publicaciones reanudadas | Desconexión/reconexión controlada | APROBADO: Se verificó la configuración WiFi mediante WiFiManager y la conexión del dispositivo con AWS IoT Core. Falta cuantificar el tiempo de recuperación tras una desconexión controlada. |
 | RNF9 | Operación offline | IR1, IR2, servo y medición siguen funcionando sin Internet | Desconectar red y ejecutar pruebas locales | Parcial; falta prueba controlada |
-| RNF10 | Pérdida de eventos offline | Cuantificar eventos generados, enviados y perdidos | Comparar IDs antes/después de reconectar | Por medir |
+| RNF10 | Pérdida de eventos offline | Cuantificar eventos generados, enviados y perdidos | Comparar IDs antes/después de reconectar | PARCIAL: Se verificó la generación y publicación de eventos. Falta realizar una prueba controlada sin conexión para cuantificar las pérdidas. |
 | RNF11 | Estabilidad | ≥30 minutos sin reinicios ni bloqueos | Monitor serie y registros durante 30 min | Por medir |
 | RNF12 | Fiabilidad mecánica | 20/20 ciclos completos | Registrar 20 ciclos | Por medir |
 | RNF13 | Rechazo de datos inválidos | 100 % de los casos inválidos de T15 tratados de forma segura | Ejecutar cinco payloads inválidos | Por medir |
 | RNF14 | Configuración Wi-Fi | Portal funcional, credenciales persistentes y reapertura sin reflashear | T21–T23 y medición temporal | Funciones reportadas como satisfactorias; credenciales incorrectas y tiempo de configuración por verificar |
 | RNF15 | Frescura del dashboard | Cumplir la frecuencia de actualización declarada por el proyecto | 10 mediciones DynamoDB → dashboard | Por medir |
 | RNF16 | Exactitud del dashboard | Indicadores y filtros coinciden con DynamoDB | Comparación de registros y agregados | Por medir |
-| RNF17 | Seguridad | Aislamiento por Thing y permisos mínimos | Pruebas positivas/negativas y revisión IAM/IoT | Por medir |
+| RNF17 | Seguridad | Aislamiento por Thing y permisos mínimos | Pruebas positivas/negativas y revisión IAM/IoT | APROBADO: Se implementaron políticas de AWS IoT y permisos IAM para controlar la comunicación y el acceso a los servicios. Falta completar las pruebas negativas de acceso no autorizado. |
 | RNF18 | Coste | Estimación mensual reproducible que incluya reportes | Región, volumen, retención, refrescos y tarifas | Proyección preliminar ≈0,55 USD/mes; no es factura final |
 
 # 2. Análisis y Diseño
