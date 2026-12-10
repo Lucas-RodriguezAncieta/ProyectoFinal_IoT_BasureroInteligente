@@ -8,6 +8,6 @@ Se verificó el funcionamiento mecánico del servomotor durante varios ciclos de
 
 ## Evidencia
 
-![Evidencia T07](T07.jpg)
+![Evidencia T07](T07.jpeg)
 
 [▶ Ver video de la prueba T07](T07.mp4)
