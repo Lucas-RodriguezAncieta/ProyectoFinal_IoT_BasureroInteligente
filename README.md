@@ -1,22 +1,24 @@
 # Basurero inteligente — Práctica 4
 
-Firmware Arduino para ESP32 con control local. La posición de la tapa se estima a partir de las órdenes enviadas; el SG90 no informa su posición real.
+Firmware Arduino para ESP32 con control local e integración con AWS IoT Core y Alexa. Permite controlar la tapa, consultar el nivel estimado de llenado y sincronizar el estado del dispositivo con la nube.
+
+La posición de la tapa se estima a partir de las órdenes enviadas; el SG90 no informa su posición real.
 
 ## Conexiones
 
-| Elemento | Conexión |
-| --- | --- |
-| IR1, salida digital | GPIO 27 |
-| IR2, salida digital | GPIO 26 |
-| HC-SR04 TRIG | GPIO 18 |
-| HC-SR04 ECHO | GPIO 19 **mediante divisor resistivo de 5 V a 3,3 V** |
-| SG90, señal | GPIO 21 |
+| Elemento            | Conexión                                              |
+| ------------------- | ----------------------------------------------------- |
+| IR1, salida digital | GPIO 27                                               |
+| IR2, salida digital | GPIO 26                                               |
+| HC-SR04 TRIG        | GPIO 18                                               |
+| HC-SR04 ECHO        | GPIO 19 **mediante divisor resistivo de 5 V a 3,3 V** |
+| SG90, señal         | GPIO 21                                               |
 
 Alimenta el SG90 con una fuente de 5 V adecuada y conecta su GND al GND del ESP32 y de los sensores. Alimenta los sensores según las especificaciones de sus módulos y asegúrate de que sus salidas hacia el ESP32 no superen 3,3 V. El HC-SR04 se alimenta normalmente a 5 V. Los pines IR se configuran como entradas sin resistencias internas; usa módulos con salida digital correctamente polarizada.
 
 ## Ajustes
 
-Edita [include/BinConfig.h](include/BinConfig.h). Los GPIO, polaridades activas, ángulos, intervalos, límites y calibración están centralizados allí. Los IR están configurados inicialmente como activos en LOW: cambia cada polaridad si el módulo lo requiere. El cierre y la apertura están inicialmente en 0° y 90°; ajústalos a la mecánica sin forzar el servo. El movimiento avanza un grado cada 20 ms.
+Edita [include/BinConfig.h](https://github.com/Lucas-RodriguezAncieta/ProyectoFinal_IoT_BasureroInteligente/blob/main/include/BinConfig.h). Los GPIO, polaridades activas, ángulos, intervalos, límites y calibración están centralizados allí. Los IR están configurados inicialmente como activos en LOW: cambia cada polaridad si el módulo lo requiere. El cierre y la apertura están inicialmente en 0° y 90°; ajústalos a la mecánica sin forzar el servo. El movimiento avanza un grado cada 20 ms.
 
 **Calibración provisional:** `EMPTY_CM = 30` y `FULL_CM = 5` son valores iniciales, no medidas verificadas del recipiente. Mide desde el sensor hasta el fondo vacío y hasta el nivel máximo deseado, respectivamente; el valor de vacío debe ser mayor que el de lleno. El cálculo limita el resultado a 0–100 %. La lectura utiliza cinco intentos, descarta valores fuera del intervalo configurado o sin eco y requiere al menos tres válidos para calcular la mediana. El tiempo máximo de espera de eco es 25 ms por intento, por lo que el rango efectivo también está limitado por ese tiempo. La medición se realiza con la tapa estimada cerrada y el movimiento detenido. Se cancela si se abre la tapa. El último valor válido se conserva hasta que se complete otro ciclo; un ciclo inválido lo marca como no válido.
 
@@ -34,7 +36,7 @@ En el monitor serie a **115200 baudios**, envía comandos en minúsculas termina
 - `cerrar`: solicita cierre protegido por IR2 en cualquier modo; si está abriendo, espera a que termine de abrir.
 - `estado`: muestra el estado y la última medición válida disponible.
 
-La salida también informa cambios de sensores y tapa, resultados de medición, advertencias y un resumen periódico. Las interfaces públicas de `SmartBin` permiten conectar en el futuro un adaptador de comandos y telemetría; no se incluye integración con AWS ni Alexa.
+La salida también informa cambios de sensores y tapa, resultados de medición, advertencias y un resumen periódico. Las interfaces públicas de `SmartBin` permiten conectar el control local con la tarea de comunicación y telemetría.
 
 ### Diagnóstico
 
@@ -45,19 +47,17 @@ Cada intento ultrasónico muestra su duración y distancia si es válido. Tambi�
 ## Verificación manual
 
 1. Revisa las conexiones, el divisor de ECHO, tierra común y la polaridad de las salidas IR. Comprueba los ángulos y despeja la trayectoria de la tapa.
-2. En PlatformIO ejecuta **Build**; la dependencia ESP32Servo se obtiene mediante `lib_deps`. Corrige cualquier error que muestre tu entorno.
+2. En PlatformIO ejecuta **Build**; las dependencias se obtienen mediante `lib_deps`.
 3. Conecta el ESP32 y ejecuta **Upload**. Abre el monitor serie a 115200 y configura el envío de salto de línea.
 4. Comprueba las lecturas de IR1 e IR2 y ajusta su polaridad si corresponde. Verifica que una detección sostenida de IR1 no genere aperturas repetidas.
 5. Con la trayectoria despejada y supervisión directa, comprueba apertura, espera y cierre; verifica que IR2 impida el cierre y que, al activarlo durante el cierre, se ordene la reapertura. Repite la protección en modo manual.
 6. Mide y configura las distancias realistas de vacío y lleno. Comprueba la distancia y porcentaje con niveles conocidos, y verifica el aviso al desconectar o bloquear el eco.
 
-No se ha compilado ni probado esta implementación.
-
 ## Conexión AWS IoT Core
 
 La integración utiliza TLS en el puerto 8883, autenticación mutua X.509, el Shadow clásico y MQTT con PubSubClient 2.8 y ArduinoJson 6.21.5. No utiliza `setInsecure()`. El código de red corre en una tarea separada y se comunica con el control local mediante colas; si faltan WiFi o AWS, el control local sigue funcionando. La tarea de red puede esperar durante conexiones y operaciones MQTT, sin detener deliberadamente la tarea local. Los eventos usan QoS 0 y una cola en RAM de 16 elementos: no se garantiza su entrega, y los eventos adicionales se descartan si se llena la cola.
 
-1. Copia `include/CloudSecrets.example.h` a `include/CloudSecrets.h`. Completa SSID, contraseña, endpoint AWS IoT **ATS** sin protocolo ni puerto, nombre exacto del Thing, CA raíz de Amazon adecuada, certificado X.509 activo y clave privada correspondiente. Conserva los delimitadores PEM y saltos de línea. No compartas este archivo: está en `.gitignore`. Los secretos quedan incluidos en el firmware grabado y deben protegerse también en los artefactos de compilación y la placa.
+1. Copia `include/CloudSecrets.example.h` a `include/CloudSecrets.h`. Completa SSID, contraseña, endpoint AWS **ATS** sin protocolo ni puerto, nombre exacto del Thing, CA raíz de Amazon adecuada, certificado X.509 activo y clave privada correspondiente. Conserva los delimitadores PEM y saltos de línea. No compartas este archivo: está en `.gitignore`. Los secretos quedan incluidos en el firmware grabado y deben protegerse también en los artefactos de compilación y la placa.
 2. En AWS IoT Core configura el Thing, asocia el certificado activo y una política. Usa `aws-iot-policy.example.json` como punto de partida: sustituye REGION, ACCOUNT_ID y THING_NAME. Restringe el acceso a ese dispositivo. No se crean recursos automáticamente.
 3. El dispositivo necesita acceso WiFi a Internet, DNS, NTP UDP/123 para obtener hora y MQTT TLS TCP/8883 hacia el endpoint. Se verifica el certificado del servidor con la CA proporcionada. El endpoint y el certificado deben corresponder a tu cuenta y región.
 4. Compila y carga manualmente desde PlatformIO. En el monitor serie a 115200 comprueba conexión WiFi e IP, sincronización horaria, conexión MQTT, solicitudes de suscripción y respuesta al get del Shadow. Una suscripción «solicitada» confirma el envío, no una autorización SUBACK verificada; si no llegan respuestas revisa la política.
@@ -84,4 +84,24 @@ El dispositivo publica `reported` cada 30 s y tras la sincronización inicial, y
 
 Tópicos utilizados: `$aws/things/THING_NAME/shadow/get`, `get/accepted`, `get/rejected`, `update`, `update/delta`, `update/accepted` y `update/rejected` (los sufijos pertenecen al mismo prefijo `$aws/things/THING_NAME/shadow/`); además, `basurero/THING_NAME/telemetria` y `basurero/THING_NAME/eventos`.
 
-Para comprobar tolerancia a desconexiones, interrumpe WiFi manualmente y verifica IR, cierre y protección de obstáculos; restablece la red y comprueba reconexión, get y reported. No se ha compilado ni probado esta integración.
+Para comprobar tolerancia a desconexiones, interrumpe WiFi manualmente y verifica IR, cierre y protección de obstáculos; restablece la red y comprueba reconexión, get y reported.
+
+## Integración con Alexa y dashboard
+
+Alexa utiliza funciones AWS Lambda para consultar el estado del basurero y enviar comandos mediante el Device Shadow. La vinculación de usuarios permite resolver el Thing asociado a cada usuario.
+
+Las funciones Lambda también permiten procesar telemetría, almacenar registros en DynamoDB y gestionar el control de capacidad.
+
+El dashboard desarrollado con Streamlit consulta los registros almacenados en DynamoDB y permite visualizar métricas, telemetría, eventos e historial del dispositivo.
+
+Para más detalles sobre la configuración de AWS, Alexa y el dashboard, consulta la documentación correspondiente del repositorio.
+
+## Pruebas y evidencias
+
+Las pruebas de funcionamiento, validación y resultados se documentan en:
+
+- [`test/Pruebas.md`](test/Pruebas.md)
+- [`test/evidencias/`](test/evidencias/)
+- [`docs/informe.md`](docs/informe.md)
+
+Los resultados deben interpretarse de acuerdo con las evidencias adjuntas, diferenciando las pruebas realizadas con el ESP32 físico de las pruebas realizadas mediante el Thing simulado.
