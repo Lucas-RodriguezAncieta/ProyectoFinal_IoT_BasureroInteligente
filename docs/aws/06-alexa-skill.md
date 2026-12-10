@@ -106,6 +106,9 @@ Validaciones implementadas y desplegadas en `basurero_alexa` (`us-east-2`, despl
 ### Aislamiento por usuario (`userId`)
 Cada solicitud entrante extrae `session.user.userId` de Alexa y consulta `basurero_usuarios` mediante `GetItem`. Si el `userId` no posee una vinculación activa o intenta operar un dispositivo no asignado, la Lambda rechaza la operación sin consultar ni modificar ningún Device Shadow.
 
+Rechazo a usuario sin vincular: Al intentar operar o consultar desde una cuenta sin registro en basurero_usuarios, la Lambda detiene la solicitud antes de acceder al Device Shadow y solicita vincular el dispositivo (evidencias/alexa/03-aislamiento-usuario-no-vinculado.png).
+
+Vinculación y consulta aislada (basurero-grupo3-01 vs. basurero-grupo3-02): En el simulador de Alexa se vinculó basurero-grupo3-02 mediante su código (8426) y se consultó su nivel de llenado, obteniendo 35 % (correspondiente al reported.fillPercent del Shadow 02) sin leer ni modificar basurero-grupo3-01 (evidencias/alexa/04-aislamiento-dos-usuarios.png).
 ## Corrección de ConsultarBloqueoIntent
 
 Inicialmente, la pregunta sobre bloqueo se interpretaba como `ConsultarTapaIntent`.
