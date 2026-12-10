@@ -11,10 +11,10 @@ Se configuraron dos tablas en `us-east-2`.
 
 ## Tablas implementadas
 
-| Tabla | Partition Key | Sort Key |
-|---|---|---|
-| `basurero_historial` | `thingName` (String) | `timestampId` (String) |
-| `basurero_usuarios` | `userId` (String) | No tiene |
+| Tabla | Partition Key | Sort Key | Facturación | GSIs | TTL | Estado verificado |
+|---|---|---|---|---|---|---|
+| `basurero_historial` | `thingName` (String) | `timestampId` (String) | `PAY_PER_REQUEST` | Ninguno | `DISABLED` | `ACTIVE` |
+| `basurero_usuarios` | `userId` (String) | No tiene | `PAY_PER_REQUEST` | Ninguno | `DISABLED` | `ACTIVE` |
 
 ## 1. basurero_historial
 
@@ -25,8 +25,9 @@ Esta tabla almacena telemetrías y eventos recibidos mediante `basurero_almacena
 | Atributo | Tipo | Función |
 |---|---|---|
 | `thingName` | String | Identificador del dispositivo |
-| `timestampId` | String | Clave temporal del registro |
+| `timestampId` | String | Clave de ordenación `<UTC_ISO>#<recordType>#<sha256_truncado>` |
 | `recordType` | String | `TELEMETRIA` o `EVENTO` |
+| `messageId` | String | Identificador único de publicación MQTT (conservado por `basurero_almacenamiento` desde `2026-12-07` cuando viene en el payload) |
 | `receivedAt` | Number | Marca temporal de la regla |
 | `fillPercent` | Number | Porcentaje de llenado |
 | `distanceCm` | Number | Distancia ultrasónica |
@@ -121,7 +122,11 @@ No se debe confundir el estado actual del Shadow con el historial almacenado en 
 - Guardar o eliminar una vinculación.
 - Incrementar el contador de comandos.
 
-No se configuró un índice secundario como parte de las pruebas descritas. El uso de TTL queda como posible mejora.
+Mediante consulta directa con AWS CLI (`dynamodb describe-table` y `dynamodb describe-time-to-live` en `us-east-2`) se verificó que **ninguna de las dos tablas tiene índices secundarios globales (GSI) ni TTL habilitado (`TimeToLiveStatus: DISABLED`)**.
+
+Esta configuración responde a dos decisiones técnicas:
+- **Sin GSIs:** todas las consultas del dashboard y de Alexa acceden directamente por la clave primaria (`thingName` + rango sobre `timestampId` mediante `Query` en `basurero_historial`, y `userId` mediante `GetItem` en `basurero_usuarios`), evitando escaneos completos y costos adicionales de escritura.
+- **Sin TTL:** el historial completo se conserva sin expiración automática para permitir auditoría académica, exportación CSV y trazabilidad de pruebas. La activación de TTL queda planteada como mejora operativa para entornos de producción prolongados.
 
 ## Referencia
 

@@ -151,6 +151,22 @@ La Lambda identifica el Thing correspondiente al usuario mediante DynamoDB.
 
 [alexa.example.json](config/iam/alexa.example.json)
 
+## 6.3. Política de solo lectura para el Dashboard Streamlit
+
+Para la consulta de historial desde `dashboard_basurero/dashboard.py` se configuró un rol dedicado de solo lectura:
+
+- **Rol IAM:** `BasureroDashboardReadOnlyRole`
+- **Política administrada:** `BasureroDashboardReadOnlyPolicy` (versión `v1`, ARN `arn:aws:iam::243809381986:policy/BasureroDashboardReadOnlyPolicy`)
+
+| Elemento | Configuración verificada mediante AWS CLI (`iam get-policy-version`) |
+|---|---|
+| `Sid` | `ConsultarHistorialBasurero` |
+| Efecto | `Allow` |
+| Acción única | `dynamodb:Query` |
+| Recurso único | `arn:aws:dynamodb:us-east-2:243809381986:table/basurero_historial` |
+
+**Verificación de denegación de escritura:** al intentar ejecutar `aws dynamodb put-item` sobre `basurero_historial` utilizando el perfil `basurero-dashboard-readonly`, AWS IAM denegó la solicitud con `AccessDeniedException` (`is not authorized to perform: dynamodb:PutItem`), confirmando el cumplimiento estricto del principio de mínimo privilegio.
+
 ## 7. Permisos de invocación y registros
 
 Los permisos de ejecución IAM son diferentes de los permisos necesarios para invocar una función Lambda.
@@ -178,6 +194,7 @@ Se compararon las políticas IAM reales con los archivos de ejemplo del reposito
 | `basurero_almacenamiento` | Acción `PutItem` y tabla correcta | Conforme |
 | `basurero_control_capacidad` | Lectura y actualización de ambos Shadows | Conforme |
 | `basurero_alexa` | DynamoDB, IoT Core y patrón Multi-Thing | Conforme |
+| `BasureroDashboardReadOnlyPolicy` | Solo `dynamodb:Query` en `basurero_historial` y denegación verificada de `PutItem` | Conforme |
 
 **Resultado:** las tres políticas personalizadas coinciden en acciones y recursos con los ejemplos documentados.
 

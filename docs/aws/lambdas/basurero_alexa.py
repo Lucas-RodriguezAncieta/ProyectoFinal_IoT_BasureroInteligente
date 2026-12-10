@@ -246,10 +246,10 @@ def lambda_handler(event, context):
         if name == "CambiarUmbralIntent":
             raw = slot_value(intent, "porcentaje")
 
-            if not re.fullmatch(r"\d{1,3}", raw) or not 11 <= int(raw) <= 100:
+            if not re.fullmatch(r"\d{1,3}", raw) or not 1 <= int(raw) <= 100:
                 return speak(
                     "El umbral debe estar entre "
-                    "once y cien por ciento."
+                    "uno y cien por ciento."
                 )
 
             update_desired(thing, {
@@ -352,7 +352,7 @@ def lambda_handler(event, context):
 
             if (
                 type(threshold) not in (int, float)
-                or not 11 <= threshold <= 100
+                or not 1 <= threshold <= 100
             ):
                 return speak(
                     "Todavia no tengo un umbral de llenado "
