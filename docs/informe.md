@@ -761,27 +761,30 @@ Criterios de registro:
 
 ## 4.3 Registro de métricas
 
-Los requisitos no funcionales requieren registrar una operación continua de al menos 30 minutos sin reinicios ni bloqueos y medir los intervalos de `reported` en el Shadow. El firmware programa el reporte periódico cada 10 s en condiciones normales; esto no garantiza la latencia. Los eventos publicados en otro topic no demuestran una actualización inmediata del Shadow.
+Los requisitos no funcionales establecen objetivos de rendimiento, estabilidad, integridad y seguridad. Para evaluarlos se consideran las mediciones disponibles del prototipo físico y las pruebas realizadas en AWS con un Thing simulado, diferenciando ambos entornos.
+
+El firmware implementa reportes periódicos de telemetría y publicación de eventos. La frecuencia configurada debe distinguirse de la latencia real de actualización del Device Shadow: publicar un evento en otro topic MQTT no garantiza una actualización inmediata del Shadow.
 
 | Métrica | Objetivo | Resultado obtenido |
 |---|---|---|
-| Respuesta de apertura Edge | ≤500 ms | Por medir |
-| Respuesta del sensor IR2 | Registrar tiempo de respuesta | Por medir |
-| Respuesta de comando de voz de extremo a extremo | ≤3 s como objetivo heredado | Por medir: desde la solicitud a Alexa hasta el inicio observable del movimiento |
-| Latencia de almacenamiento | ≤5 s | Promedio 0,326 s; máximo 1,135 s en 10 mensajes simulados |
-| Integridad de almacenamiento | ≥99 % | 100 %: 100 de 100 mensajes simulados identificados en DynamoDB |
-| Error de medición del llenado | ≤10 puntos porcentuales | Por medir |
-| Variabilidad de mediciones | ≤5 puntos porcentuales, si se mantiene el objetivo | Por medir |
-| Recuperación Wi-Fi/MQTT | Registrar tiempo de recuperación | Por medir |
-| Pérdida de eventos offline | Registrar cantidad perdida | Por medir |
-| Ciclos mecánicos | 20/20 exitosos | Por medir |
-| Rechazo de mensajes inválidos | 100 % | Por medir |
-| Estabilidad del sistema | ≥30 minutos sin reinicios ni bloqueos | Por medir |
-| Configuración Wi-Fi | Portal funcional y persistencia de credenciales | Funciones reportadas como satisfactorias; tiempo de configuración por medir |
-| Actualización del dashboard | Según frecuencia declarada | Por medir |
-| Exactitud del dashboard | Coincidencia con datos de DynamoDB | Por medir |
-| Seguridad de acceso | Aislamiento de usuarios y permisos mínimos | Por medir |
-| Coste mensual de AWS | Estimación documentada | Proyección preliminar ≈0,55 USD/mes; no es factura y falta contraste con la cuenta |
+| Respuesta de apertura Edge | ≤500 ms | El control de apertura se ejecuta localmente en el ESP32. No se dispone de una medición temporal con marcas de inicio y fin que permita verificar el cumplimiento del objetivo. |
+| Respuesta del sensor IR2 | Registrar tiempo de respuesta | Se implementó la detección de obstáculos y la interrupción del cierre. No se dispone de una medición cuantitativa del tiempo de respuesta. |
+| Respuesta de comando de voz de extremo a extremo | ≤3 s como objetivo heredado | Se reportó el control físico mediante Alexa. No se dispone de una medición completa desde la solicitud de voz hasta el inicio observable del movimiento. |
+| Latencia de almacenamiento | ≤5 s | Promedio de 0,326 s y máximo de 1,135 s en una muestra de 10 mensajes enviados a AWS mediante un Thing simulado. Los 10 mensajes fueron encontrados en DynamoDB. |
+| Integridad de almacenamiento | ≥99 % | 100 % en la prueba simulada: 100 de 100 mensajes publicados fueron identificados en DynamoDB, sin faltantes ni duplicados reportados en esa muestra. |
+| Error de medición del llenado | ≤10 puntos porcentuales | Se reportó la comprobación del sensor ultrasónico en diferentes niveles. No se dispone de una tabla de valores de referencia y mediciones reales que permita calcular el error porcentual. |
+| Variabilidad de mediciones | ≤5 puntos porcentuales, si se mantiene el objetivo | El firmware utiliza varias muestras y la mediana para reducir variaciones. No se dispone de una serie de mediciones repetidas que permita verificar cuantitativamente este objetivo. |
+| Recuperación Wi-Fi/MQTT | Registrar tiempo de recuperación | Se reportó la recuperación de conexión y reconexión MQTT. No se dispone de una medición del tiempo transcurrido hasta restablecer la comunicación. |
+| Pérdida de eventos offline | Registrar cantidad perdida | El firmware utiliza una cola de eventos de capacidad limitada. No se dispone de una prueba cuantitativa que determine cuántos eventos se pierden durante una desconexión prolongada. |
+| Ciclos mecánicos | 20/20 exitosos | El equipo reportó 20 ciclos de apertura y cierre satisfactorios en T07. Falta adjuntar un registro individual que permita verificar los 20 ciclos. |
+| Rechazo de mensajes inválidos | 100 % | Las funciones Lambda implementan validaciones de datos. No se dispone de una campaña de pruebas negativas que demuestre el rechazo de todos los mensajes inválidos. |
+| Estabilidad del sistema | ≥30 minutos sin reinicios ni bloqueos | El equipo reportó 30 minutos de funcionamiento continuo en T24. Falta adjuntar el registro continuo que permita comprobar la ausencia de reinicios y bloqueos durante todo el intervalo. |
+| Configuración Wi-Fi | Portal funcional y persistencia de credenciales | El equipo reportó resultados satisfactorios en las pruebas de WiFiManager, incluyendo configuración y persistencia de credenciales. No se dispone de una medición del tiempo de configuración ni de evidencia completa de todos los escenarios. |
+| Actualización del dashboard | Según frecuencia declarada | Se implementó la consulta de datos desde DynamoDB y la actualización de la visualización. No se dispone de mediciones repetidas del tiempo transcurrido entre el almacenamiento y la visualización del nuevo registro. |
+| Exactitud del dashboard | Coincidencia con datos de DynamoDB | Se reportó la comparación de registros del dashboard con DynamoDB. Falta adjuntar una comparación reproducible que permita verificar la coincidencia de todos los registros evaluados. |
+| Seguridad de acceso | Aislamiento de usuarios y permisos mínimos | Se documentaron políticas y permisos de AWS. No se dispone de pruebas negativas suficientes que demuestren el rechazo de accesos no autorizados ni el aislamiento entre dos cuentas reales. |
+| Coste mensual de AWS | Estimación documentada | Proyección preliminar de aproximadamente 0,55 USD/mes. Es una estimación y no una factura real; falta contrastarla con las tarifas aplicables y la facturación de la cuenta AWS. |
+
 
 ## 4.4 Resultados y evidencias registradas
 
