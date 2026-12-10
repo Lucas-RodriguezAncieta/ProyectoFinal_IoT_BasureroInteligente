@@ -8,4 +8,4 @@ Se comprobó que las credenciales WiFi configuradas se conservan después de rei
 
 ## Evidencia
 
-![Evidencia T22](T22.jpg)
+![Evidencia T22](T22.jpeg)
