@@ -757,7 +757,7 @@ Criterios de registro:
 6. Se conservan resultados de pruebas fallidas y se documentan las correcciones y repeticiones.
 
 ## 4.2 Plan de pruebas
-
+[Consultar el plan de pruebas](test/Pruebas.md)
 | ID | Prueba | Procedimiento | Resultado esperado | Estado |
 |---|---|---|---|---|
 | T01 | Detección de proximidad (IR1) | Acercar la mano al IR1 y repetir 10 veces. | Detecta la presencia y abre la tapa correctamente en modo AUTO (10/10 intentos). | **APROBADA según confirmación del equipo:** el registro serie muestra 11 secuencias de detección y apertura/cierre estimados; el archivo disponible no presenta un conteo separado que permita reconstruir formalmente los 10/10 intentos. [Evidencia y video](https://github.com/Lucas-RodriguezAncieta/ProyectoFinal_IoT_BasureroInteligente/blob/main/test/evidencias/T01-monitor-serie.md). |
