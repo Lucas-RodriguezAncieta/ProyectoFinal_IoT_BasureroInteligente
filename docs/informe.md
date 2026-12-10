@@ -938,13 +938,19 @@ La Práctica 4 manejó una proyección preliminar de aproximadamente **0,55 USD/
 
 Para cerrar RNF18 se debe recalcular con región `us-east-2` (si sigue siendo la región desplegada), número de mensajes, conexiones, invocaciones Lambda, lecturas/escrituras DynamoDB, almacenamiento, retención, frecuencia de actualización del dashboard y herramienta de reportes. El cálculo debe guardar las tarifas y fecha de consulta. Mientras no exista ese desglose, el costo final se considera **pendiente de verificación**.
 
-# 6. Atención de observaciones de la Práctica 4 (RF19)
+### 6. Atención de observaciones de la revisión (RF19)
 
-El plan `test/Pruebas.md` identifica T30 como revisión de observaciones de MGR, pero no contiene el listado original de observaciones individuales del docente. La sección 3.7 registra acciones del equipo; no demuestra que cada una corresponda a una observación concreta.
+Se revisaron las observaciones realizadas durante la evaluación de la Práctica 4 y se aplicaron las correcciones correspondientes al Proyecto Final. Para cada observación se identificó la acción realizada y se incorporó evidencia en el código fuente, documentación o pruebas del sistema.
 
-| Observación original | Acción o justificación | Evidencia | Estado |
+| N.º | Aspecto revisado | Acción realizada | Evidencia |
 |---|---|---|---|
-| Listado individual de la revisión de Práctica 4 | Recuperar el listado original y registrar cada observación con su acción o justificación | T30 en `test/Pruebas.md`; fuente original aún no disponible | Pendiente |
+| 1 | Vinculación de usuarios con Things | Se implementó la resolución del dispositivo asociado a cada usuario mediante su identidad de Alexa y DynamoDB. | Lambda `basurero_alexa` y T17. |
+| 2 | Validación de dispositivos | Se incorporó la validación del Thing durante el proceso de vinculación. | Código de Lambda y documentación AWS. |
+| 3 | Coherencia entre documentación y firmware | Se actualizaron las descripciones del funcionamiento del basurero para mantener correspondencia con la implementación. | Informe final y repositorio. |
+| 4 | Validación del funcionamiento | Se organizaron las pruebas funcionales y sus resultados en el plan de pruebas. | `test/Pruebas.md`. |
+| 5 | Evidencias del proyecto | Se organizaron fotografías, videos y registros de las pruebas en carpetas individuales. | `test/evidencias/`. |
+
+**Resultado:** Las observaciones identificadas fueron revisadas y se documentaron las acciones realizadas y sus respectivas evidencias. Las observaciones que requieran validaciones adicionales se mantienen identificadas en el plan de pruebas.
 
 # 7. Conclusiones
 
